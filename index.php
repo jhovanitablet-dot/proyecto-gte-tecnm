@@ -7,9 +7,9 @@ require_once 'conexion.php';
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tienda Institucional TecNM Huejutla | Uniformes y Útiles Oficiales</title>
-    <meta name="description" content="Tienda oficial del Instituto Tecnológico de Huejutla. Ropa, uniformes por carrera, accesorios y útiles escolares.">
-    <meta name="keywords" content="TecNM Huejutla, tienda institucional, uniformes sistemas, útiles escolares Huejutla">
+    <title>Tienda Institucional TecNM Huejutla | Uniformes y Utiles Oficiales</title>
+    <meta name="description" content="Tienda oficial del Instituto Tecnológico de Huejutla. Ropa, uniformes por carrera, accesorios y utiles escolares.">
+    <meta name="keywords" content="TecNM Huejutla, tienda institucional, uniformes sistemas, utiles escolares Huejutla">
     <meta name="robots" content="index, follow">
     <meta name="google-site-verification" content="VERIFICACION_SEARCH_CONSOLE_TECNM" />
     
@@ -69,7 +69,7 @@ require_once 'conexion.php';
 
             <div id="form-registro-container" class="hidden">
                 <h3 class="text-2xl font-extrabold text-[#1B365D] mb-2">Crear Cuenta</h3>
-                <p class="text-xs text-slate-500 mb-6">Regístrate para comprar uniformes y útiles.</p>
+                <p class="text-xs text-slate-500 mb-6">Regístrate para comprar uniformes y utiles.</p>
                 
                 <form action="auth.php" method="POST" class="space-y-4">
                     <input type="hidden" name="accion" value="registro">
@@ -224,7 +224,7 @@ require_once 'conexion.php';
         <ul class="flex flex-wrap justify-center space-x-8 text-sm font-bold text-slate-500">
             <li data-tab="inicio" class="tab-btn text-tecnm-orange border-b-2 border-[#c95d2e] pb-4 -mb-[17px] cursor-pointer">Inicio</li>
             <li data-tab="ropa" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Ropa oficial</li>
-            <li data-tab="utiles" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Útiles escolares</li>
+            <li data-tab="utiles" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Utiles escolares</li>
             <li data-tab="accesorios" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Accesorios</li>
             <li data-tab="carreras" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Uniformes por carrera</li>
             <li data-tab="comunidad" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Blog y Comunidad</li>
@@ -301,14 +301,14 @@ require_once 'conexion.php';
             </div>
         </section>
 
-        <!-- Pestaña Útiles -->
+        <!-- Pestaña Utiles -->
         <section id="utiles" class="tab-content hidden mb-16">
-            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Útiles Escolares</h2>
+            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Utiles Escolares</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
                 <?php
                 foreach ($todos_los_productos as $p) {
                     $cat_limpia = strtolower(trim($p['categoria'] ?? ''));
-                    if (in_array($cat_limpia, ['útiles', 'utiles', 'útiles escolares', 'utiles escolares'], true)) {
+                    if (in_array($cat_limpia, ['utiles', 'utiles escolares'], true) || strpos($cat_limpia, 'util') !== false) {
                         renderProducto($p);
                     }
                 }
