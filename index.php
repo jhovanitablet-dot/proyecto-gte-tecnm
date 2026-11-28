@@ -268,13 +268,9 @@ require_once 'conexion.php';
         $result = @pg_query($conexion, $query);
         if($result) { while ($p = pg_fetch_assoc($result)) { $todos_los_productos[] = $p; } }
 
-        $img_playera_default = 'src/playera_sistemas.jpg';
         $img_sueter_default = 'src/sueter.png';
         foreach ($todos_los_productos as $prod_tmp) {
             $n_tmp = strtolower($prod_tmp['nombre'] ?? '');
-            if (strpos($n_tmp, 'playera') !== false && !empty($prod_tmp['imagen'])) {
-                $img_playera_default = $prod_tmp['imagen'];
-            }
             if ((strpos($n_tmp, 'sudadera') !== false || strpos($n_tmp, 'sueter') !== false) && !empty($prod_tmp['imagen'])) {
                 $img_sueter_default = $prod_tmp['imagen'];
             }
@@ -373,7 +369,7 @@ require_once 'conexion.php';
                 <p class="text-slate-500 max-w-2xl mx-auto">Selecciona tu ingeniería para elegir talla, corte (Hombre/Mujer) y nombre bordado.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div onclick="abrirUniformeCarrera('Sistemas Computacionales', 'Uniforme Oficial Sistemas Computacionales', 350.00, '<?= htmlspecialchars($img_playera_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Sistemas Computacionales en tono azul marino con escudo institucional.', 50)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                <div onclick="abrirUniformeCarrera('Sistemas Computacionales', 'Uniforme Oficial Sistemas Computacionales', 350.00, 'src/playera_sistemas.jpg', 'Polo oficial de Ingeniería en Sistemas Computacionales con logotipo TecNM en pecho, diseño en espalda y detalle de circuito en manga.', 50)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-blue-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">💻</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Sistemas Computacionales</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Azul Marino</p>
@@ -385,7 +381,7 @@ require_once 'conexion.php';
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Verde Esmeralda</p>
                     <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
                 </div>
-                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, '<?= htmlspecialchars($img_playera_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, 'src/playera_sistemas_2.jpg', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-orange-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">📊</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Gestión Empresarial</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Naranja</p>
@@ -533,14 +529,19 @@ require_once 'conexion.php';
         }
 
         function abrirUniformeCarrera(carrera, tituloDefault, precioDefault, imgDefault, descDefault, stockDefault) {
-            const palabraClave = carrera.toLowerCase().includes('sistemas') ? 'playera' : 'sudadera';
+            const esSistemas = carrera.toLowerCase().includes('sistemas');
+            const palabraClave = esSistemas ? 'playera' : 'sudadera';
             const coincidencia = CATALOGO_BD.find(item => (item.nombre || '').toLowerCase().includes(palabraClave));
 
             const idProd = coincidencia ? parseInt(coincidencia.id_producto, 10) : 1;
             const nombreProd = coincidencia ? coincidencia.nombre : tituloDefault;
             const precioProd = coincidencia ? parseFloat(coincidencia.precio) : precioDefault;
-            const imgProd = (coincidencia && coincidencia.imagen) ? coincidencia.imagen : imgDefault;
-            const descProd = (coincidencia && coincidencia.descripcion) ? coincidencia.descripcion : descDefault;
+            const imgProd = esSistemas
+                ? 'src/playera_sistemas_2.jpg'
+                : ((coincidencia && coincidencia.imagen) ? coincidencia.imagen : imgDefault);
+            const descProd = esSistemas
+                ? 'Polo oficial de Ingeniería en Sistemas Computacionales con logotipo TecNM en pecho, diseño en espalda y detalle de circuito en manga.'
+                : ((coincidencia && coincidencia.descripcion) ? coincidencia.descripcion : descDefault);
             const stockProd = coincidencia ? parseInt(coincidencia.stock, 10) : stockDefault;
 
             abrirModalProducto(
