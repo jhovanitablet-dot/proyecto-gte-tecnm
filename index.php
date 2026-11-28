@@ -305,7 +305,14 @@ require_once 'conexion.php';
         <section id="utiles" class="tab-content hidden mb-16">
             <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Útiles Escolares</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
-                <?php foreach ($todos_los_productos as $p) { if (strtolower($p['categoria']) == 'útiles' || strtolower($p['categoria']) == 'utiles') renderProducto($p); } ?>
+                <?php
+                foreach ($todos_los_productos as $p) {
+                    $cat_limpia = strtolower(trim($p['categoria'] ?? ''));
+                    if (in_array($cat_limpia, ['útiles', 'utiles', 'útiles escolares', 'utiles escolares'], true)) {
+                        renderProducto($p);
+                    }
+                }
+                ?>
             </div>
         </section>
 
