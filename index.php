@@ -111,8 +111,10 @@ require_once 'conexion.php';
                     <h4 class="font-bold text-slate-800 mb-2">Descripción del producto</h4>
                     <p id="modal-descripcion" class="text-sm text-slate-500 leading-relaxed"></p>
                 </div>
-                <div class="flex space-x-4 mb-6">
-                    <div id="modal-tallas" class="hidden flex-1">
+
+                <!-- Opciones generales para Ropa -->
+                <div id="bloque-ropa-general" class="flex space-x-4 mb-6 hidden">
+                    <div class="flex-1">
                         <h4 class="font-bold text-slate-800 mb-2 text-sm">Talla</h4>
                         <select id="select-talla" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none">
                             <option value="CH">CH (Chica)</option>
@@ -121,7 +123,7 @@ require_once 'conexion.php';
                             <option value="XG">XG (Extra Grande)</option>
                         </select>
                     </div>
-                    <div id="modal-colores" class="hidden flex-1">
+                    <div class="flex-1">
                         <h4 class="font-bold text-slate-800 mb-2 text-sm">Color Oficial</h4>
                         <select id="select-color" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none">
                             <option value="Sistemas (Azul)">Sistemas (Azul)</option>
@@ -130,6 +132,34 @@ require_once 'conexion.php';
                         </select>
                     </div>
                 </div>
+
+                <!-- Personalización exclusiva para Uniforme por Carrera -->
+                <div id="bloque-personalizacion-carrera" class="hidden space-y-4 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <p class="text-xs font-extrabold text-[#1B365D] uppercase tracking-wider">Personalización del Uniforme</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1 text-xs">Talla</label>
+                            <select id="select-talla-carrera" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
+                                <option value="CH">CH (Chica)</option>
+                                <option value="M">M (Mediana)</option>
+                                <option value="G">G (Grande)</option>
+                                <option value="XG">XG (Extra Grande)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1 text-xs">Corte / Género</label>
+                            <select id="select-genero-carrera" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
+                                <option value="Hombre">Hombre</option>
+                                <option value="Mujer">Mujer</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 mb-1 text-xs">Nombre a bordar</label>
+                        <input type="text" id="input-nombre-bordado" maxlength="35" placeholder="Ej. Héctor Jhovani" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
+                    </div>
+                </div>
+
                 <div class="mt-auto pt-6 border-t border-slate-100">
                     <div class="flex items-center justify-between mb-4">
                         <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
@@ -238,6 +268,18 @@ require_once 'conexion.php';
         $result = @pg_query($conexion, $query);
         if($result) { while ($p = pg_fetch_assoc($result)) { $todos_los_productos[] = $p; } }
 
+        $img_playera_default = 'src/playera_sistemas.jpg';
+        $img_sueter_default = 'src/sueter.png';
+        foreach ($todos_los_productos as $prod_tmp) {
+            $n_tmp = strtolower($prod_tmp['nombre'] ?? '');
+            if (strpos($n_tmp, 'playera') !== false && !empty($prod_tmp['imagen'])) {
+                $img_playera_default = $prod_tmp['imagen'];
+            }
+            if ((strpos($n_tmp, 'sudadera') !== false || strpos($n_tmp, 'sueter') !== false) && !empty($prod_tmp['imagen'])) {
+                $img_sueter_default = $prod_tmp['imagen'];
+            }
+        }
+
         function renderProducto($producto) {
             $img = !empty($producto['imagen']) ? $producto['imagen'] : 'https://via.placeholder.com/500x500.png?text=Sin+Imagen';
             $badge = ($producto['categoria'] == 'Ropa') ? '<span class="absolute top-3 left-3 bg-tecnm-orange text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Más vendido</span>' : '<span class="absolute top-3 left-3 bg-[#1B365D] text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Nuevo</span>';
@@ -250,7 +292,7 @@ require_once 'conexion.php';
             $stock = $producto['stock'];
 
             echo '
-            <div onclick="abrirModalProducto('.$id_safe.', \''.$nombre_safe.'\', '.$precio_safe.', \''.$img.'\', \''.$cat_safe.'\', \''.$desc_safe.'\', '.$stock.')" class="card-producto group border border-slate-200 rounded-3xl p-4 hover:shadow-xl cursor-pointer transition-all bg-white flex flex-col" data-nombre="'.strtolower($nombre_safe).'">
+            <div onclick="abrirModalProducto('.$id_safe.', \''.$nombre_safe.'\', '.$precio_safe.', \''.$img.'\', \''.$cat_safe.'\', \''.$desc_safe.'\', '.$stock.', false)" class="card-producto group border border-slate-200 rounded-3xl p-4 hover:shadow-xl cursor-pointer transition-all bg-white flex flex-col" data-nombre="'.strtolower($nombre_safe).'">
                 <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-square mb-4">
                     <img src="'.$img.'" alt="'.$nombre_safe.' - Tienda TecNM Huejutla" title="'.$nombre_safe.'" loading="lazy" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-700">
                     '.$badge.'
@@ -328,23 +370,26 @@ require_once 'conexion.php';
         <section id="carreras" class="tab-content hidden mb-16">
             <div class="text-center mb-12">
                 <h2 class="text-3xl font-extrabold text-[#1B365D] mb-4">Uniformes por Carrera</h2>
-                <p class="text-slate-500 max-w-2xl mx-auto">Selecciona tu ingeniería para ver las prendas asignadas.</p>
+                <p class="text-slate-500 max-w-2xl mx-auto">Selecciona tu ingeniería para elegir talla, corte (Hombre/Mujer) y nombre bordado.</p>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-                <div onclick="document.querySelector('[data-tab=\'ropa\']').click()" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group">
+                <div onclick="abrirUniformeCarrera('Sistemas Computacionales', 'Uniforme Oficial Sistemas Computacionales', 350.00, '<?= htmlspecialchars($img_playera_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Sistemas Computacionales en tono azul marino con escudo institucional.', 50)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-blue-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">💻</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Sistemas Computacionales</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Azul Marino</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
                 </div>
-                <div onclick="document.querySelector('[data-tab=\'ropa\']').click()" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group">
+                <div onclick="abrirUniformeCarrera('Agronomía', 'Uniforme Oficial Agronomía', 350.00, '<?= htmlspecialchars($img_sueter_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Agronomía en tono verde esmeralda con identidad TecNM.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-green-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">🌱</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Agronomía</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Verde Esmeralda</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
                 </div>
-                <div onclick="document.querySelector('[data-tab=\'ropa\']').click()" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group">
+                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, '<?= htmlspecialchars($img_playera_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-orange-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">📊</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Gestión Empresarial</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Naranja</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
                 </div>
             </div>
         </section>
@@ -413,6 +458,8 @@ require_once 'conexion.php';
 
     <!-- Scripts de Interacción -->
     <script>
+        const CATALOGO_BD = <?php echo json_encode($todos_los_productos, JSON_UNESCAPED_UNICODE); ?>;
+
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 document.querySelectorAll('.tab-btn').forEach(b => {
@@ -453,8 +500,8 @@ require_once 'conexion.php';
         }
 
         let productoActual = null;
-        function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock) {
-            productoActual = { id, nombre, precio, img, categoria, stock };
+        function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock, esCarrera = false) {
+            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera };
             document.getElementById('modal-img').src = img;
             document.getElementById('modal-categoria').innerText = categoria;
             document.getElementById('modal-nombre').innerText = nombre;
@@ -463,17 +510,55 @@ require_once 'conexion.php';
             document.getElementById('modal-stock').innerText = `Stock: ${stock}`;
             document.getElementById('modal-cantidad').value = 1;
 
-            if (categoria.toLowerCase() === 'ropa') {
-                document.getElementById('modal-tallas').classList.remove('hidden');
-                document.getElementById('modal-colores').classList.remove('hidden');
+            const bloqueRopa = document.getElementById('bloque-ropa-general');
+            const bloqueCarrera = document.getElementById('bloque-personalizacion-carrera');
+
+            if (esCarrera) {
+                bloqueRopa.classList.add('hidden');
+                bloqueCarrera.classList.remove('hidden');
+                document.getElementById('select-talla-carrera').value = 'M';
+                document.getElementById('select-genero-carrera').value = 'Hombre';
+                document.getElementById('input-nombre-bordado').value = '';
             } else {
-                document.getElementById('modal-tallas').classList.add('hidden');
-                document.getElementById('modal-colores').classList.add('hidden');
+                bloqueCarrera.classList.add('hidden');
+                if (categoria.toLowerCase() === 'ropa') {
+                    bloqueRopa.classList.remove('hidden');
+                } else {
+                    bloqueRopa.classList.add('hidden');
+                }
             }
+
             document.getElementById('modal-producto').classList.remove('hidden');
             document.getElementById('modal-producto').classList.add('flex');
         }
-        function cerrarModalProducto() { document.getElementById('modal-producto').classList.add('hidden'); }
+
+        function abrirUniformeCarrera(carrera, tituloDefault, precioDefault, imgDefault, descDefault, stockDefault) {
+            const palabraClave = carrera.toLowerCase().includes('sistemas') ? 'playera' : 'sudadera';
+            const coincidencia = CATALOGO_BD.find(item => (item.nombre || '').toLowerCase().includes(palabraClave));
+
+            const idProd = coincidencia ? parseInt(coincidencia.id_producto, 10) : 1;
+            const nombreProd = coincidencia ? coincidencia.nombre : tituloDefault;
+            const precioProd = coincidencia ? parseFloat(coincidencia.precio) : precioDefault;
+            const imgProd = (coincidencia && coincidencia.imagen) ? coincidencia.imagen : imgDefault;
+            const descProd = (coincidencia && coincidencia.descripcion) ? coincidencia.descripcion : descDefault;
+            const stockProd = coincidencia ? parseInt(coincidencia.stock, 10) : stockDefault;
+
+            abrirModalProducto(
+                idProd,
+                `${nombreProd} - ${carrera}`,
+                precioProd,
+                imgProd,
+                `Uniforme por Carrera (${carrera})`,
+                descProd,
+                stockProd,
+                true
+            );
+        }
+
+        function cerrarModalProducto() {
+            document.getElementById('modal-producto').classList.add('hidden');
+            document.getElementById('modal-producto').classList.remove('flex');
+        }
         function cambiarCantidadModal(cambio) {
             let input = document.getElementById('modal-cantidad');
             let nueva = parseInt(input.value) + cambio;
@@ -482,9 +567,16 @@ require_once 'conexion.php';
         function agregarDesdeModal() {
             let cantidad = parseInt(document.getElementById('modal-cantidad').value);
             let nombreVar = productoActual.nombre;
-            if (productoActual.categoria.toLowerCase() === 'ropa') {
+
+            if (productoActual.esCarrera) {
+                const talla = document.getElementById('select-talla-carrera').value;
+                const genero = document.getElementById('select-genero-carrera').value;
+                const bordado = document.getElementById('input-nombre-bordado').value.trim();
+                nombreVar += ` [Talla: ${talla}, ${genero}${bordado ? ', Bordado: ' + bordado : ''}]`;
+            } else if (productoActual.categoria.toLowerCase() === 'ropa') {
                 nombreVar += ` (Talla: ${document.getElementById('select-talla').value}, ${document.getElementById('select-color').value})`;
             }
+
             agregarAlCarrito(productoActual.id, nombreVar, productoActual.precio, productoActual.img, cantidad);
             cerrarModalProducto();
         }
