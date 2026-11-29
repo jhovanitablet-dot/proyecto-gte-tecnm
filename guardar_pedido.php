@@ -22,6 +22,21 @@ if (!$conexion) {
     exit;
 }
 
+function esPrendaItem(array $item): bool {
+    $cat = mb_strtolower(trim((string)($item['categoria'] ?? '')), 'UTF-8');
+    $nom = mb_strtolower(trim((string)($item['nombre'] ?? '')), 'UTF-8');
+
+    if (in_array($cat, ['ropa', 'uniforme', 'uniformes'], true)) {
+        return true;
+    }
+    foreach (['playera', 'polo', 'sudadera', 'sueter', 'suéter', 'uniforme', 'camisa', 'chamarra'] as $palabra) {
+        if (strpos($nom, $palabra) !== false) {
+            return true;
+        }
+    }
+    return false;
+}
+
 $cliente_sesion = trim((string) $_SESSION['usuario']);
 $total = isset($data['total']) ? floatval($data['total']) : 0;
 $metodo_pago = trim($data['metodo_pago'] ?? 'Tarjeta');
@@ -37,21 +52,25 @@ $carreras_detectadas = [];
 $tallas_detectadas = [];
 
 foreach ($data['carrito'] as $item) {
-    $nombre = trim($item['nombre'] ?? 'Producto');
-    $cant = max(1, intval($item['cantidad'] ?? 1));
-    $precio = floatval($item['precio'] ?? 0);
+    $nombre  = trim($item['nombre'] ?? 'Producto');
+    $cant    = max(1, intval($item['cantidad'] ?? 1));
+    $precio  = floatval($item['precio'] ?? 0);
     $carrera = trim($item['carrera'] ?? '');
-    $talla = trim($item['talla'] ?? '');
-    $genero = trim($item['genero'] ?? '');
     $bordado = trim($item['bordado'] ?? '');
+
+    $es_prenda = esPrendaItem($item);
+    $talla  = $es_prenda ? trim($item['talla'] ?? '') : '';
+    $genero = $es_prenda ? trim($item['genero'] ?? '') : '';
 
     if ($carrera !== '' && !in_array($carrera, $carreras_detectadas, true)) {
         $carreras_detectadas[] = $carrera;
     }
 
-    $etiqueta_talla = trim($talla . ($genero !== '' ? " ($genero)" : ''));
-    if ($etiqueta_talla !== '' && !in_array($etiqueta_talla, $tallas_detectadas, true)) {
-        $tallas_detectadas[] = $etiqueta_talla;
+    if ($es_prenda) {
+        $etiqueta_talla = trim($talla . ($genero !== '' ? " ($genero)" : ''));
+        if ($etiqueta_talla !== '' && !in_array($etiqueta_talla, $tallas_detectadas, true)) {
+            $tallas_detectadas[] = $etiqueta_talla;
+        }
     }
 
     if ($bordado !== '' && !in_array($bordado, $quienes_bordado, true)) {
@@ -60,8 +79,8 @@ foreach ($data['carrito'] as $item) {
 
     $extra = [];
     if ($carrera !== '') $extra[] = "Carrera: $carrera";
-    if ($talla !== '')   $extra[] = "Talla: $talla";
-    if ($genero !== '')  $extra[] = "Corte: $genero";
+    if ($es_prenda && $talla !== '')  $extra[] = "Talla: $talla";
+    if ($es_prenda && $genero !== '') $extra[] = "Corte: $genero";
     if ($bordado !== '') $extra[] = "Para/Bordado: $bordado";
 
     $texto_extra = count($extra) ? ' (' . implode(' | ', $extra) . ')' : '';
@@ -72,9 +91,9 @@ $linea_pago = "Pago: {$metodo_pago}" . ($ref_pago !== '' ? " [Ref: {$ref_pago}]"
 $lineas_detalle[] = $linea_pago;
 
 $detalle_texto = implode("\n", $lineas_detalle);
-$quien_final = count($quienes_bordado) ? implode(', ', $quienes_bordado) : $cliente_sesion;
+$quien_final   = count($quienes_bordado) ? implode(', ', $quienes_bordado) : $cliente_sesion;
 $carrera_final = count($carreras_detectadas) ? implode(', ', $carreras_detectadas) : 'General / No aplica';
-$talla_final = count($tallas_detectadas) ? implode(', ', $tallas_detectadas) : 'N/A';
+$talla_final   = count($tallas_detectadas) ? implode(', ', $tallas_detectadas) : 'No aplica (no es prenda)';
 
 $sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, metodo_pago, detalle, detalles, total)
         VALUES ($1, $2, $3, $4, $5, $6, $6, $7)

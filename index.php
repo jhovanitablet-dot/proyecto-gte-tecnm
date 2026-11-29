@@ -1,6 +1,7 @@
 <?php 
 session_start();
 require_once 'conexion.php'; 
+$hay_sesion = isset($_SESSION['usuario']) && trim((string) $_SESSION['usuario']) !== '';
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -112,7 +113,7 @@ require_once 'conexion.php';
                     <p id="modal-descripcion" class="text-sm text-slate-500 leading-relaxed"></p>
                 </div>
 
-                <!-- Opciones generales para Ropa -->
+                <!-- Opciones generales para Ropa (solo prendas) -->
                 <div id="bloque-ropa-general" class="flex space-x-4 mb-6 hidden">
                     <div class="flex-1">
                         <h4 class="font-bold text-slate-800 mb-2 text-sm">Talla</h4>
@@ -133,9 +134,9 @@ require_once 'conexion.php';
                     </div>
                 </div>
 
-                <!-- Personalización exclusiva para Uniforme por Carrera -->
+                <!-- Personalización exclusiva para Uniforme por Carrera (prendas) -->
                 <div id="bloque-personalizacion-carrera" class="hidden space-y-4 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200">
-                    <p class="text-xs font-extrabold text-[#1B365D] uppercase tracking-wider">Personalización del Uniforme</p>
+                    <p class="text-xs font-extrabold text-[#1B365D] uppercase tracking-wider">Personalización de la Prenda</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold text-slate-700 mb-1 text-xs">Talla</label>
@@ -185,41 +186,13 @@ require_once 'conexion.php';
             <button onclick="cerrarCarrito()" class="text-slate-400 hover:text-red-500">✕</button>
         </div>
         <div id="lista-carrito" class="flex-1 overflow-y-auto p-6 carrito-scroll space-y-4"></div>
-        <div class="p-6 border-t border-gray-100 bg-slate-50 space-y-4">
-            <div>
-                <label class="block text-xs font-extrabold text-[#1B365D] uppercase tracking-wider mb-2">Método de Pago</label>
-                <div class="grid grid-cols-3 gap-2 text-xs font-bold">
-                    <button type="button" id="btn-pago-mp" onclick="seleccionarMetodoPago('Mercado Pago')" class="metodo-pago-btn border-2 border-[#1B365D] bg-blue-50 text-[#1B365D] py-2.5 px-2 rounded-xl text-center transition-all">
-                        Mercado Pago
-                    </button>
-                    <button type="button" id="btn-pago-pp" onclick="seleccionarMetodoPago('PayPal')" class="metodo-pago-btn border border-slate-200 bg-white text-slate-600 py-2.5 px-2 rounded-xl text-center hover:border-slate-300 transition-all">
-                        PayPal
-                    </button>
-                    <button type="button" id="btn-pago-tj" onclick="seleccionarMetodoPago('Tarjeta')" class="metodo-pago-btn border border-slate-200 bg-white text-slate-600 py-2.5 px-2 rounded-xl text-center hover:border-slate-300 transition-all">
-                        Tarjeta
-                    </button>
-                </div>
-            </div>
-
-            <div id="campos-pago-extra" class="space-y-2 text-xs">
-                <div id="campo-tarjeta" class="hidden space-y-2 bg-white p-3 rounded-xl border border-slate-200">
-                    <input type="text" id="input-tarjeta-num" maxlength="19" placeholder="Número de tarjeta (ej. 4111 •••• •••• 1111)" class="w-full border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-[#1B365D]">
-                    <div class="grid grid-cols-2 gap-2">
-                        <input type="text" id="input-tarjeta-exp" maxlength="5" placeholder="MM/AA" class="border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-[#1B365D]">
-                        <input type="text" id="input-tarjeta-cvv" maxlength="4" placeholder="CVV" class="border border-slate-200 rounded-lg p-2 focus:outline-none focus:border-[#1B365D]">
-                    </div>
-                </div>
-                <div id="campo-wallet" class="bg-white p-3 rounded-xl border border-slate-200 text-slate-600">
-                    <span id="texto-wallet-info">Se generará folio de pago con <strong>Mercado Pago</strong> al confirmar.</span>
-                </div>
-            </div>
-
-            <div class="flex justify-between items-center pt-1">
+        <div class="p-6 border-t border-gray-100 bg-slate-50">
+            <div class="flex justify-between items-center mb-4">
                 <span class="font-bold text-slate-500">Total:</span>
                 <span id="total-carrito" class="font-extrabold text-2xl text-emerald-600">$0.00</span>
             </div>
-            <button id="btn-procesar-pago" onclick="procesarPago()" class="w-full bg-tecnm-orange hover:bg-orange-700 text-white font-bold py-3 rounded-xl shadow-md transition-colors">
-                Pagar con Mercado Pago
+            <button onclick="procesarPago()" class="w-full bg-tecnm-orange hover:bg-orange-700 text-white font-bold py-3 rounded-xl shadow-md">
+                Ir a Confirmar y Pagar
             </button>
         </div>
     </div>
@@ -246,7 +219,7 @@ require_once 'conexion.php';
                 </div>
             </div>
             <div class="flex items-center space-x-6 text-slate-700">
-                <?php if (isset($_SESSION['usuario'])): ?>
+                <?php if ($hay_sesion): ?>
                     <div class="relative group">
                         <button class="flex items-center space-x-2 font-bold text-sm text-[#1B365D] focus:outline-none py-2">
                             <div class="w-8 h-8 bg-[#1B365D] text-white rounded-full flex items-center justify-center text-xs">
@@ -306,7 +279,7 @@ require_once 'conexion.php';
 
         function renderProducto($producto) {
             $img = !empty($producto['imagen']) ? $producto['imagen'] : 'https://via.placeholder.com/500x500.png?text=Sin+Imagen';
-            $badge = ($producto['categoria'] == 'Ropa') ? '<span class="absolute top-3 left-3 bg-tecnm-orange text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Más vendido</span>' : '<span class="absolute top-3 left-3 bg-[#1B365D] text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Nuevo</span>';
+            $badge = (strtolower($producto['categoria']) == 'ropa') ? '<span class="absolute top-3 left-3 bg-tecnm-orange text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Más vendido</span>' : '<span class="absolute top-3 left-3 bg-[#1B365D] text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Nuevo</span>';
 
             $id_safe = $producto['id_producto'];
             $nombre_safe = htmlspecialchars($producto['nombre'], ENT_QUOTES);
@@ -483,46 +456,14 @@ require_once 'conexion.php';
     <!-- Scripts de Interacción -->
     <script>
         const CATALOGO_BD = <?php echo json_encode($todos_los_productos, JSON_UNESCAPED_UNICODE); ?>;
-        let metodoPagoSeleccionado = 'Mercado Pago';
+        const SESION_ACTIVA = <?php echo $hay_sesion ? 'true' : 'false'; ?>;
 
-        function seleccionarMetodoPago(metodo) {
-            metodoPagoSeleccionado = metodo;
-            document.querySelectorAll('.metodo-pago-btn').forEach(btn => {
-                btn.classList.remove('border-2', 'border-[#1B365D]', 'bg-blue-50', 'text-[#1B365D]');
-                btn.classList.add('border', 'border-slate-200', 'bg-white', 'text-slate-600');
-            });
-
-            const mapaBotones = {
-                'Mercado Pago': 'btn-pago-mp',
-                'PayPal': 'btn-pago-pp',
-                'Tarjeta': 'btn-pago-tj'
-            };
-            const activo = document.getElementById(mapaBotones[metodo]);
-            if (activo) {
-                activo.classList.remove('border', 'border-slate-200', 'bg-white', 'text-slate-600');
-                activo.classList.add('border-2', 'border-[#1B365D]', 'bg-blue-50', 'text-[#1B365D]');
-            }
-
-            const campoTarjeta = document.getElementById('campo-tarjeta');
-            const campoWallet = document.getElementById('campo-wallet');
-            const textoWallet = document.getElementById('texto-wallet-info');
-            const btnPagar = document.getElementById('btn-procesar-pago');
-
-            if (metodo === 'Tarjeta') {
-                campoTarjeta.classList.remove('hidden');
-                campoWallet.classList.add('hidden');
-                btnPagar.innerText = 'Pagar con Tarjeta';
-            } else if (metodo === 'PayPal') {
-                campoTarjeta.classList.add('hidden');
-                campoWallet.classList.remove('hidden');
-                textoWallet.innerHTML = 'Pago rápido con cuenta o saldo de <strong>PayPal</strong>.';
-                btnPagar.innerText = 'Pagar con PayPal';
-            } else {
-                campoTarjeta.classList.add('hidden');
-                campoWallet.classList.remove('hidden');
-                textoWallet.innerHTML = 'Se generará folio de pago con <strong>Mercado Pago</strong> al confirmar.';
-                btnPagar.innerText = 'Pagar con Mercado Pago';
-            }
+        function esPrendaProducto(categoria, nombre = '', esCarrera = false) {
+            if (esCarrera) return true;
+            const cat = (categoria || '').toLowerCase().trim();
+            const nom = (nombre || '').toLowerCase().trim();
+            if (['ropa', 'uniforme', 'uniformes'].includes(cat)) return true;
+            return ['playera', 'polo', 'sudadera', 'sueter', 'suéter', 'uniforme', 'camisa', 'chamarra'].some(p => nom.includes(p));
         }
 
         document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -566,7 +507,8 @@ require_once 'conexion.php';
 
         let productoActual = null;
         function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock, esCarrera = false, carreraNombre = '') {
-            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera, carreraNombre };
+            const esPrenda = esPrendaProducto(categoria, nombre, esCarrera);
+            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera, carreraNombre, esPrenda };
             document.getElementById('modal-img').src = img;
             document.getElementById('modal-categoria').innerText = categoria;
             document.getElementById('modal-nombre').innerText = nombre;
@@ -586,7 +528,7 @@ require_once 'conexion.php';
                 document.getElementById('input-nombre-bordado').value = '';
             } else {
                 bloqueCarrera.classList.add('hidden');
-                if (categoria.toLowerCase() === 'ropa') {
+                if (esPrenda) {
                     bloqueRopa.classList.remove('hidden');
                 } else {
                     bloqueRopa.classList.add('hidden');
@@ -639,6 +581,8 @@ require_once 'conexion.php';
             let cantidad = parseInt(document.getElementById('modal-cantidad').value);
             let nombreVar = productoActual.nombre;
             let meta = {
+                categoria: productoActual.categoria || '',
+                esPrenda: !!productoActual.esPrenda,
                 carrera: productoActual.carreraNombre || '',
                 talla: '',
                 genero: '',
@@ -650,7 +594,7 @@ require_once 'conexion.php';
                 meta.genero = document.getElementById('select-genero-carrera').value;
                 meta.bordado = document.getElementById('input-nombre-bordado').value.trim();
                 nombreVar += ` [Carrera: ${meta.carrera} | Talla: ${meta.talla} | ${meta.genero}${meta.bordado ? ' | Para: ' + meta.bordado : ''}]`;
-            } else if (productoActual.categoria.toLowerCase() === 'ropa') {
+            } else if (productoActual.esPrenda) {
                 meta.talla = document.getElementById('select-talla').value;
                 meta.genero = document.getElementById('select-color').value;
                 nombreVar += ` (Talla: ${meta.talla}, ${meta.genero})`;
@@ -671,6 +615,8 @@ require_once 'conexion.php';
                 precio,
                 img,
                 cantidad: cant,
+                categoria: meta.categoria || '',
+                esPrenda: !!meta.esPrenda,
                 carrera: meta.carrera || '',
                 talla: meta.talla || '',
                 genero: meta.genero || '',
@@ -714,53 +660,21 @@ require_once 'conexion.php';
 
         function procesarPago() {
             if (carrito.length === 0) return alert('El carrito está vacío');
-
-            let referenciaPago = '';
-            if (metodoPagoSeleccionado === 'Tarjeta') {
-                const numLimpio = (document.getElementById('input-tarjeta-num').value || '').replace(/\D/g, '');
-                if (numLimpio.length < 4) {
-                    return alert('Ingresa al menos los últimos 4 dígitos de la tarjeta.');
-                }
-                referenciaPago = 'TARJ-****' + numLimpio.slice(-4);
-            } else if (metodoPagoSeleccionado === 'Mercado Pago') {
-                referenciaPago = 'MP-' + Date.now().toString().slice(-6);
-            } else if (metodoPagoSeleccionado === 'PayPal') {
-                referenciaPago = 'PP-' + Date.now().toString().slice(-6);
+            if (!SESION_ACTIVA) {
+                alert('Inicia sesión para continuar a la confirmación y pago.');
+                cerrarCarrito();
+                abrirAuth('login');
+                return;
             }
-
-            let total = carrito.reduce((sum, p) => sum + (p.precio * p.cantidad), 0);
-            fetch('guardar_pedido.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    carrito: carrito,
-                    total: total,
-                    metodo_pago: metodoPagoSeleccionado,
-                    referencia_pago: referenciaPago
-                })
-            })
-            .then(async res => {
-                const texto = await res.text();
-                try {
-                    return JSON.parse(texto);
-                } catch (e) {
-                    throw new Error(texto || 'Respuesta no válida del servidor');
-                }
-            })
-            .then(data => {
-                if(data.status === 'success') {
-                    alert(`¡Pedido #${data.id_pedido || ''} pagado con ${metodoPagoSeleccionado} y registrado en la Base de Datos!`);
-                    carrito = [];
-                    guardarCarrito();
-                    window.location.reload();
-                } else {
-                    alert('Error al procesar el pago: ' + (data.message || 'Intenta de nuevo.'));
-                }
-            })
-            .catch(err => {
-                alert('Error al procesar el pago: ' + err.message);
-            });
+            guardarCarrito();
+            window.open('checkout.php', '_blank');
         }
+
+        const paramsUrl = new URLSearchParams(window.location.search);
+        if (paramsUrl.get('login_requerido') === '1' && !SESION_ACTIVA) {
+            abrirAuth('login');
+        }
+
         actualizarUI();
     </script>
 </body>

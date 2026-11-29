@@ -1,670 +1,681 @@
-<?php
-require_once 'conexion.php';
-
-$mensaje = '';
-
-// ================= LÓGICA DE INVENTARIO (POST) =================
-if ($_SERVER['REQUEST_METHOD'] == 'POST') {
-    // 1. Agregar Producto
-    if (isset($_POST['agregar_producto'])) {
-        $nombre = pg_escape_string($conexion, $_POST['nombre']);
-        $categoria = pg_escape_string($conexion, $_POST['categoria']);
-        $precio = floatval($_POST['precio']);
-        $stock = intval($_POST['stock']);
-        $imagen = pg_escape_string($conexion, $_POST['imagen']);
-        $descripcion = pg_escape_string($conexion, $_POST['descripcion']);
-
-        $query = "INSERT INTO jh_productos (nombre, descripcion, precio, stock, categoria, imagen) 
-                  VALUES ('$nombre', '$descripcion', $precio, $stock, '$categoria', '$imagen')";
-        
-        if(@pg_query($conexion, $query)) {
-            $mensaje = '<div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl mb-6 font-bold">✅ Producto agregado con éxito al catálogo.</div>';
-        } else {
-            $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al guardar el producto en la base de datos.</div>';
-        }
-    } 
-    // 2. Editar Producto
-    elseif (isset($_POST['editar_producto'])) {
-        $id_editar = intval($_POST['id_producto_editar']);
-        $nombre = pg_escape_string($conexion, $_POST['nombre']);
-        $categoria = pg_escape_string($conexion, $_POST['categoria']);
-        $precio = floatval($_POST['precio']);
-        $stock = intval($_POST['stock']);
-        $imagen = pg_escape_string($conexion, $_POST['imagen']);
-        $descripcion = pg_escape_string($conexion, $_POST['descripcion']);
-
-        $query = "UPDATE jh_productos 
-                  SET nombre='$nombre', descripcion='$descripcion', precio=$precio, stock=$stock, categoria='$categoria', imagen='$imagen' 
-                  WHERE id_producto=$id_editar";
-        
-        if(@pg_query($conexion, $query)) {
-            $mensaje = '<div class="bg-blue-100 border border-blue-400 text-blue-700 px-4 py-3 rounded-xl mb-6 font-bold">✏️ Producto actualizado correctamente.</div>';
-        } else {
-            $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al actualizar el producto.</div>';
-        }
-    }
-    // 3. Eliminar Producto
-    elseif (isset($_POST['eliminar_producto'])) {
-        $id_eliminar = intval($_POST['id_producto']);
-        if(@pg_query($conexion, "DELETE FROM jh_productos WHERE id_producto = $id_eliminar")) {
-            $mensaje = '<div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl mb-6 font-bold">🗑️ Producto eliminado correctamente.</div>';
-        } else {
-            $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al eliminar el producto.</div>';
-        }
-    }
-}
-
-// ================= CONSULTAS PARA DASHBOARD Y PEDIDOS =================
-$ventas_mes = 0;
-$total_pedidos = 0;
-$tickets_abiertos = 0;
-$lista_tickets = false;
-
-$res_ventas = @pg_query($conexion, "SELECT SUM(total) as total_ventas, COUNT(*) as num_pedidos FROM jh_pedidos");
-if ($res_ventas) {
-    $fila_v = pg_fetch_assoc($res_ventas);
-    $ventas_mes = $fila_v['total_ventas'] ?? 0;
-    $total_pedidos = $fila_v['num_pedidos'] ?? 0;
-}
-
-$res_tickets = @pg_query($conexion, "SELECT COUNT(*) as abiertos FROM jh_tickets WHERE estado = 'Abierto'");
-if ($res_tickets) { $tickets_abiertos = pg_fetch_assoc($res_tickets)['abiertos'] ?? 0; }
-
-$lista_tickets = @pg_query($conexion, "SELECT * FROM jh_tickets ORDER BY fecha_creacion DESC LIMIT 5");
-
-// Consulta del inventario completo
-$lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_producto DESC");
-
-// Consulta detallada de pedidos
-$lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedido DESC");
+<?php 
+session_start();
+require_once 'conexion.php'; 
+$hay_sesion = isset($_SESSION['usuario']) && trim((string) $_SESSION['usuario']) !== '';
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Panel Administrativo | TecNM Huejutla</title>
+    <title>Tienda Institucional TecNM Huejutla | Uniformes y Utiles Oficiales</title>
+    <meta name="description" content="Tienda oficial del Instituto Tecnológico de Huejutla. Ropa, uniformes por carrera, accesorios y utiles escolares.">
+    <meta name="keywords" content="TecNM Huejutla, tienda institucional, uniformes sistemas, utiles escolares Huejutla">
+    <meta name="robots" content="index, follow">
+    <meta name="google-site-verification" content="VERIFICACION_SEARCH_CONSOLE_TECNM" />
+    
+    <meta property="og:title" content="Tienda Institucional TecNM Huejutla">
+    <meta property="og:description" content="Uniformes oficiales y artículos académicos del Instituto Tecnológico de Huejutla.">
+    <meta property="og:type" content="website">
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-TU_ID_AQUI"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+      gtag('config', 'G-TU_ID_AQUI');
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        .bg-tecnm-dark { background-color: #1B365D; }
-        .text-tecnm-dark { color: #1B365D; }
-        .vista-activa { display: block; animation: fadeIn 0.3s ease-in-out; }
-        .vista-oculta { display: none; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .bg-tecnm { background-color: #1B365D; }
+        .text-tecnm-orange { color: #c95d2e; }
+        .bg-tecnm-orange { background-color: #c95d2e; }
+        .tab-content { animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        .carrito-scroll::-webkit-scrollbar { width: 6px; }
+        .carrito-scroll::-webkit-scrollbar-thumb { background-color: #cbd5e1; border-radius: 10px; }
+        .modal-enter { animation: modalFadeIn 0.3s ease-out forwards; }
+        @keyframes modalFadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
     </style>
 </head>
-<body class="bg-[#f4f6f9] font-sans flex h-screen overflow-hidden">
+<body class="bg-white font-sans text-slate-800 relative">
 
-    <!-- ================= MODAL AGREGAR PRODUCTO ================= -->
-    <div id="modal-agregar" class="fixed inset-0 bg-slate-900/60 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm transition-all">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative">
-            <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl">
-                <h3 class="text-xl font-extrabold text-[#1B365D]">Agregar Nuevo Producto</h3>
-                <button onclick="cerrarModalAgregar()" class="text-slate-400 hover:text-red-500 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            <form action="admin.php" method="POST" class="p-8 space-y-5">
-                <div class="grid grid-cols-2 gap-6">
+    <!-- ================= MODAL LOGIN / REGISTRO (SIN GOOGLE) ================= -->
+    <div id="modal-auth" class="fixed inset-0 bg-slate-900/60 z-[70] hidden items-center justify-center p-4 backdrop-blur-sm transition-all">
+        <div class="bg-white rounded-3xl max-w-md w-full p-8 shadow-2xl relative modal-enter">
+            <button onclick="cerrarAuth()" class="absolute top-4 right-4 bg-slate-100 p-2 rounded-full hover:bg-red-100 text-slate-500 hover:text-red-500 transition-colors">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+
+            <div id="form-login-container">
+                <h3 class="text-2xl font-extrabold text-[#1B365D] mb-2">Iniciar Sesión</h3>
+                <p class="text-xs text-slate-500 mb-6">Accede a tu cuenta institucional TecNM.</p>
+
+                <form action="auth.php" method="POST" class="space-y-4">
+                    <input type="hidden" name="accion" value="login">
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Nombre del Producto</label>
-                        <input type="text" name="nombre" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Correo Institucional</label>
+                        <input type="email" name="email" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Categoría</label>
-                        <select name="categoria" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                            <option value="Ropa">Ropa Oficial</option>
-                            <option value="Utiles">Utiles Escolares</option>
-                            <option value="Accesorios">Accesorios</option>
-                        </select>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
+                        <input type="password" name="password" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
                     </div>
-                </div>
-                <div class="grid grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Precio de Venta ($)</label>
-                        <input type="number" step="0.01" name="precio" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                    </div>
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Stock Inicial</label>
-                        <input type="number" name="stock" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-2">URL de la Imagen</label>
-                    <input type="text" name="imagen" placeholder="src/libreta.png o https://..." required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-2">Descripción</label>
-                    <textarea name="descripcion" rows="3" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]"></textarea>
-                </div>
-                <div class="pt-4 text-right">
-                    <button type="submit" name="agregar_producto" class="bg-[#1B365D] hover:bg-blue-900 text-white font-bold py-3 px-8 rounded-xl transition-colors shadow-md">
-                        Guardar Producto
+                    <button type="submit" class="w-full bg-[#1B365D] hover:bg-blue-900 text-white font-bold py-3 rounded-xl transition-colors shadow-md mt-2">
+                        Iniciar Sesión
                     </button>
-                </div>
-            </form>
+                </form>
+                <p class="text-center text-xs text-slate-500 mt-6">¿No tienes cuenta? <button onclick="cambiarFormulario('registro')" class="text-tecnm-orange font-bold hover:underline">Regístrate aquí</button></p>
+            </div>
+
+            <div id="form-registro-container" class="hidden">
+                <h3 class="text-2xl font-extrabold text-[#1B365D] mb-2">Crear Cuenta</h3>
+                <p class="text-xs text-slate-500 mb-6">Regístrate para comprar uniformes y utiles.</p>
+                
+                <form action="auth.php" method="POST" class="space-y-4">
+                    <input type="hidden" name="accion" value="registro">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Nombre Completo</label>
+                        <input type="text" name="nombre" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Correo Electrónico</label>
+                        <input type="email" name="email" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
+                        <input type="password" name="password" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
+                    </div>
+                    <button type="submit" class="w-full bg-tecnm-orange hover:bg-orange-700 text-white font-bold py-3 rounded-xl transition-colors shadow-md mt-2">
+                        Registrarse
+                    </button>
+                </form>
+                <p class="text-center text-xs text-slate-500 mt-6">¿Ya tienes cuenta? <button onclick="cambiarFormulario('login')" class="text-[#1B365D] font-bold hover:underline">Inicia Sesión</button></p>
+            </div>
         </div>
     </div>
 
-    <!-- ================= MODAL EDITAR PRODUCTO ================= -->
-    <div id="modal-editar" class="fixed inset-0 bg-slate-900/60 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm transition-all">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative">
-            <div class="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-slate-50 rounded-t-3xl">
-                <h3 class="text-xl font-extrabold text-blue-600">Editar Producto</h3>
-                <button onclick="cerrarModalEditar()" class="text-slate-400 hover:text-red-500 transition-colors">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+    <!-- Modal Detalle del Producto -->
+    <div id="modal-producto" class="fixed inset-0 bg-slate-900/60 z-[60] hidden items-center justify-center p-4 backdrop-blur-sm transition-all">
+        <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] overflow-y-auto flex flex-col md:flex-row shadow-2xl relative modal-enter">
+            <button onclick="cerrarModalProducto()" class="absolute top-4 right-4 bg-slate-100 p-2 rounded-full hover:bg-red-100 text-slate-500 hover:text-red-500 transition-colors z-10">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            <div class="md:w-1/2 bg-slate-50 flex items-center justify-center p-8 border-r border-slate-100">
+                <img id="modal-img" src="" alt="Detalle del producto TecNM" title="Vista ampliada del producto" class="max-w-full max-h-[400px] object-contain mix-blend-multiply rounded-xl">
             </div>
-            <form action="admin.php" method="POST" class="p-8 space-y-5">
-                <input type="hidden" name="id_producto_editar" id="edit-id">
-                <div class="grid grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Nombre del Producto</label>
-                        <input type="text" name="nombre" id="edit-nombre" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+            <div class="md:w-1/2 p-8 flex flex-col">
+                <p id="modal-categoria" class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2"></p>
+                <h2 id="modal-nombre" class="text-3xl font-extrabold text-[#1B365D] mb-2 leading-tight"></h2>
+                <p id="modal-precio" class="text-4xl font-extrabold text-emerald-600 mb-6"></p>
+                <div class="mb-6">
+                    <h4 class="font-bold text-slate-800 mb-2">Descripción del producto</h4>
+                    <p id="modal-descripcion" class="text-sm text-slate-500 leading-relaxed"></p>
+                </div>
+
+                <!-- Opciones generales para Ropa (solo prendas) -->
+                <div id="bloque-ropa-general" class="flex space-x-4 mb-6 hidden">
+                    <div class="flex-1">
+                        <h4 class="font-bold text-slate-800 mb-2 text-sm">Talla</h4>
+                        <select id="select-talla" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none">
+                            <option value="CH">CH (Chica)</option>
+                            <option value="M">M (Mediana)</option>
+                            <option value="G">G (Grande)</option>
+                            <option value="XG">XG (Extra Grande)</option>
+                        </select>
                     </div>
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Categoría</label>
-                        <select name="categoria" id="edit-categoria" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-                            <option value="Ropa">Ropa Oficial</option>
-                            <option value="Utiles">Utiles Escolares</option>
-                            <option value="Accesorios">Accesorios</option>
+                    <div class="flex-1">
+                        <h4 class="font-bold text-slate-800 mb-2 text-sm">Color Oficial</h4>
+                        <select id="select-color" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none">
+                            <option value="Sistemas (Azul)">Sistemas (Azul)</option>
+                            <option value="Agronomía (Verde)">Agronomía (Verde)</option>
+                            <option value="Gestión (Naranja)">Gestión (Naranja)</option>
                         </select>
                     </div>
                 </div>
-                <div class="grid grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Precio de Venta ($)</label>
-                        <input type="number" step="0.01" name="precio" id="edit-precio" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+
+                <!-- Personalización exclusiva para Uniforme por Carrera (prendas) -->
+                <div id="bloque-personalizacion-carrera" class="hidden space-y-4 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                    <p class="text-xs font-extrabold text-[#1B365D] uppercase tracking-wider">Personalización de la Prenda</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1 text-xs">Talla</label>
+                            <select id="select-talla-carrera" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
+                                <option value="CH">CH (Chica)</option>
+                                <option value="M">M (Mediana)</option>
+                                <option value="G">G (Grande)</option>
+                                <option value="XG">XG (Extra Grande)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1 text-xs">Corte / Género</label>
+                            <select id="select-genero-carrera" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
+                                <option value="Hombre">Hombre</option>
+                                <option value="Mujer">Mujer</option>
+                            </select>
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-sm font-bold text-slate-700 mb-2">Stock Disponible</label>
-                        <input type="number" name="stock" id="edit-stock" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
+                        <label class="block font-bold text-slate-700 mb-1 text-xs">Quién / Nombre a bordar</label>
+                        <input type="text" id="input-nombre-bordado" maxlength="35" placeholder="Ej. Héctor Jhovani" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
                     </div>
                 </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-2">URL de la Imagen</label>
-                    <input type="text" name="imagen" id="edit-imagen" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
-                </div>
-                <div>
-                    <label class="block text-sm font-bold text-slate-700 mb-2">Descripción</label>
-                    <textarea name="descripcion" id="edit-descripcion" rows="3" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500"></textarea>
-                </div>
-                <div class="pt-4 text-right">
-                    <button type="submit" name="editar_producto" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-xl transition-colors shadow-md">
-                        Guardar Cambios
+
+                <div class="mt-auto pt-6 border-t border-slate-100">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
+                            <button onclick="cambiarCantidadModal(-1)" class="px-4 py-2 font-bold hover:bg-slate-200">-</button>
+                            <input type="number" id="modal-cantidad" value="1" min="1" class="w-12 text-center bg-transparent font-bold" readonly>
+                            <button onclick="cambiarCantidadModal(1)" class="px-4 py-2 font-bold hover:bg-slate-200">+</button>
+                        </div>
+                        <p id="modal-stock" class="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-2 rounded-lg"></p>
+                    </div>
+                    <button onclick="agregarDesdeModal()" class="w-full bg-[#1B365D] hover:bg-blue-900 text-white font-bold py-4 rounded-xl shadow-lg flex justify-center items-center space-x-2">
+                        <span>Agregar al Carrito</span>
                     </button>
                 </div>
-            </form>
+            </div>
         </div>
     </div>
 
-    <!-- ================= BARRA LATERAL (SIDEBAR) ================= -->
-    <aside class="w-72 bg-tecnm-dark text-white flex flex-col justify-between hidden md:flex h-full shadow-2xl z-20">
-        <div>
-            <!-- Logo TecNM -->
-            <div class="px-6 py-8 flex items-center space-x-3 border-b border-blue-800/50">
-                <img src="src/original_Logo-TecNM-2017.png" alt="Logo TecNM" class="h-10 w-auto bg-white p-1 rounded shadow-sm">
+    <!-- Carrito Lateral -->
+    <div id="overlay-carrito" class="fixed inset-0 bg-black/50 z-40 hidden transition-opacity" onclick="cerrarCarrito()"></div>
+    <div id="sidebar-carrito" class="fixed top-0 right-0 w-full max-w-sm h-full bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-slate-50">
+            <h2 class="font-extrabold text-xl text-[#1B365D]">Mi Carrito</h2>
+            <button onclick="cerrarCarrito()" class="text-slate-400 hover:text-red-500">✕</button>
+        </div>
+        <div id="lista-carrito" class="flex-1 overflow-y-auto p-6 carrito-scroll space-y-4"></div>
+        <div class="p-6 border-t border-gray-100 bg-slate-50">
+            <div class="flex justify-between items-center mb-4">
+                <span class="font-bold text-slate-500">Total:</span>
+                <span id="total-carrito" class="font-extrabold text-2xl text-emerald-600">$0.00</span>
+            </div>
+            <button onclick="procesarPago()" class="w-full bg-tecnm-orange hover:bg-orange-700 text-white font-bold py-3 rounded-xl shadow-md">
+                Ir a Confirmar y Pagar
+            </button>
+        </div>
+    </div>
+
+    <!-- Barra Anuncios -->
+    <div class="bg-tecnm text-white text-xs font-bold text-center py-2 uppercase tracking-widest relative z-30">
+        Envío gratis en compras mayores a $899 - Recoge sin costo en campus
+    </div>
+
+    <!-- Header Principal -->
+    <header id="main-header" class="sticky top-0 z-30 bg-white/95 backdrop-blur-sm transition-all duration-300 border-b border-transparent">
+        <div id="header-content" class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="document.querySelector('[data-tab=\'inicio\']').click()">
+                <img src="src/original_Logo-TecNM-2017.png" alt="Logo Oficial TecNM Huejutla" title="Tienda Institucional TecNM Huejutla" class="h-12 w-auto object-contain">
                 <div>
-                    <h2 class="font-bold text-sm tracking-wide">TecNM Huejutla</h2>
-                    <p class="text-[9px] text-blue-300 uppercase tracking-widest">Panel de Administración</p>
+                    <h1 class="font-extrabold text-lg leading-tight">TecNM Huejutla</h1>
+                    <p class="text-[10px] text-slate-500 uppercase tracking-widest">Tienda Institucional</p>
                 </div>
             </div>
-
-            <!-- Menú de Navegación -->
-            <div class="px-4 py-6">
-                <p class="px-4 text-xs font-bold text-blue-300/50 uppercase tracking-widest mb-4">Administración</p>
-                <nav class="space-y-1">
-                    <button onclick="cambiarVista('resumen', this)" class="menu-btn w-full flex items-center px-4 py-3 bg-white text-tecnm-dark rounded-xl font-bold shadow-sm justify-between transition-all">
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
-                            Resumen General
-                        </div>
-                        <div class="indicador w-2 h-2 bg-blue-500 rounded-full"></div>
-                    </button>
-
-                    <button onclick="cambiarVista('pedidos', this)" class="menu-btn w-full flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium justify-between transition-all mt-2">
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
-                            Pedidos y Ventas
-                        </div>
-                        <div class="indicador w-2 h-2 bg-blue-500 rounded-full hidden"></div>
-                    </button>
-
-                    <button onclick="cambiarVista('inventario', this)" class="menu-btn w-full flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium justify-between transition-all mt-2">
-                        <div class="flex items-center">
-                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
-                            Gestión de Inventario
-                        </div>
-                        <div class="indicador w-2 h-2 bg-blue-500 rounded-full hidden"></div>
-                    </button>
-                    
-                    <a href="index.php" class="flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium transition-colors mt-2">
-                        <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                        Volver a la Tienda
-                    </a>
-                </nav>
-            </div>
-        </div>
-
-        <div class="p-6">
-            <div class="text-[10px] text-blue-400/50 mt-6 text-center">
-                &copy; 2026 TecNM Campus Huejutla
-            </div>
-        </div>
-    </aside>
-
-    <!-- Área Principal -->
-    <main class="flex-1 flex flex-col h-full overflow-hidden">
-        
-        <!-- Topbar -->
-        <header class="bg-white px-8 py-4 border-b border-gray-200 flex items-center justify-between shadow-sm z-10">
-            <div class="flex-1 max-w-xl">
+            <div class="flex-1 max-w-2xl mx-8">
                 <div class="relative">
-                    <input type="text" placeholder="Buscar en la administración..." class="w-full bg-slate-50 border border-slate-200 rounded-xl py-2.5 px-10 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                    <svg class="absolute left-3 top-3 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    <input type="text" id="buscador-principal" onkeyup="filtrarProductosTienda()" placeholder="¿Qué estás buscando?" class="w-full bg-slate-100 rounded-full py-3 px-6 text-sm focus:outline-none">
+                    <svg class="absolute right-4 top-3 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                 </div>
             </div>
-            <div class="flex items-center space-x-6">
-                <div class="flex items-center space-x-3 border-l border-slate-200 pl-6 cursor-pointer">
-                    <div class="w-9 h-9 bg-tecnm-dark text-white rounded-lg flex items-center justify-center font-bold text-sm shadow-sm">AD</div>
-                    <div class="hidden md:block text-sm">
-                        <p class="font-bold text-slate-700">Administrador</p>
-                        <p class="text-[10px] text-slate-400 uppercase tracking-wider">Gestión general</p>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <!-- Contenido (Scrollable) -->
-        <div class="flex-1 overflow-y-auto p-8 relative">
-            
-            <?= $mensaje ?>
-
-            <!-- ================= VISTA: RESUMEN DASHBOARD ================= -->
-            <div id="vista-resumen" class="vista-activa">
-                <div class="flex justify-between items-end mb-8">
-                    <div>
-                        <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">Panel Administrativo</p>
-                        <h1 class="text-3xl font-extrabold text-slate-800">Soporte ITIL & E-commerce</h1>
-                        <p class="text-slate-500 mt-1 text-sm">Bienvenido de nuevo. Este es el panorama de tu tienda hoy.</p>
-                    </div>
-                </div>
-
-                <!-- KPIs -->
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                        <div class="flex justify-between items-start mb-4">
-                            <p class="text-sm font-medium text-slate-500">Visitas del Sitio</p>
-                            <div class="bg-blue-50 text-blue-600 p-2 rounded-lg">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+            <div class="flex items-center space-x-6 text-slate-700">
+                <?php if ($hay_sesion): ?>
+                    <div class="relative group">
+                        <button class="flex items-center space-x-2 font-bold text-sm text-[#1B365D] focus:outline-none py-2">
+                            <div class="w-8 h-8 bg-[#1B365D] text-white rounded-full flex items-center justify-center text-xs">
+                                <?= strtoupper(substr($_SESSION['usuario'], 0, 1)) ?>
                             </div>
-                        </div>
-                        <div>
-                            <h3 class="text-3xl font-extrabold text-slate-800 mb-2">24,892</h3>
-                        </div>
-                    </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                        <div class="flex justify-between items-start mb-4">
-                            <p class="text-sm font-medium text-slate-500">Ventas del Mes</p>
-                            <div class="bg-emerald-50 text-emerald-600 p-2 rounded-lg">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"></path></svg>
-                            </div>
-                        </div>
-                        <div>
-                            <h3 class="text-3xl font-extrabold text-slate-800 mb-2">$<?= number_format($ventas_mes, 2) ?></h3>
+                            <span><?= htmlspecialchars($_SESSION['usuario']) ?></span>
+                        </button>
+                        <div class="absolute right-0 mt-1 w-48 bg-white rounded-2xl shadow-xl border border-slate-100 hidden group-hover:block z-50">
+                            <a href="admin.php" class="block px-4 py-2.5 text-sm font-bold text-blue-600 hover:bg-slate-50">⚙️ Panel Admin</a>
+                            <a href="soporte.php" class="block px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50">🛠️ Mesa de Ayuda</a>
+                            <form action="auth.php" method="POST">
+                                <input type="hidden" name="accion" value="logout">
+                                <button type="submit" class="w-full text-left px-4 py-2.5 text-sm font-bold text-red-500 hover:bg-red-50">Cerrar Sesión</button>
+                            </form>
                         </div>
                     </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                        <div class="flex justify-between items-start mb-4">
-                            <p class="text-sm font-medium text-slate-500">Pedidos Realizados</p>
-                            <div class="bg-purple-50 text-purple-600 p-2 rounded-lg">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
-                            </div>
-                        </div>
-                        <div>
-                            <h3 class="text-3xl font-extrabold text-slate-800 mb-2"><?= intval($total_pedidos) ?></h3>
-                        </div>
-                    </div>
-                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
-                        <div class="flex justify-between items-start mb-4">
-                            <p class="text-sm font-medium text-slate-500">Tickets Abiertos</p>
-                            <div class="bg-orange-50 text-orange-500 p-2 rounded-lg">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                            </div>
-                        </div>
-                        <div>
-                            <h3 class="text-3xl font-extrabold text-slate-800 mb-2"><?= $tickets_abiertos ?></h3>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Gráfica Analítica -->
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-8">
-                    <h3 class="text-lg font-extrabold text-slate-800 mb-6">Tráfico y sesiones</h3>
-                    <div class="w-full h-72">
-                        <canvas id="graficaTrafico"></canvas>
-                    </div>
-                </div>
-
-                <!-- Tabla de Tickets Recientes -->
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden mb-8">
-                    <div class="px-6 py-5 border-b border-slate-100 flex justify-between items-center">
-                        <h3 class="text-lg font-extrabold text-slate-800">Tickets de Soporte Recientes</h3>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                                    <th class="px-6 py-4 font-bold">ID</th>
-                                    <th class="px-6 py-4 font-bold">Usuario</th>
-                                    <th class="px-6 py-4 font-bold">Asunto</th>
-                                    <th class="px-6 py-4 font-bold text-center">Estado</th>
-                                </tr>
-                            </thead>
-                            <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
-                                <?php
-                                if($lista_tickets && pg_num_rows($lista_tickets) > 0) {
-                                    while($ticket = pg_fetch_assoc($lista_tickets)) {
-                                        $estado_clase = (strtolower($ticket['estado']) == 'abierto') ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700";
-                                        echo '
-                                        <tr class="hover:bg-slate-50">
-                                            <td class="px-6 py-4 font-mono text-slate-500">#'.str_pad($ticket['id_ticket'], 4, "0", STR_PAD_LEFT).'</td>
-                                            <td class="px-6 py-4 font-bold">'.htmlspecialchars($ticket['usuario']).'</td>
-                                            <td class="px-6 py-4 truncate max-w-[200px]">'.htmlspecialchars($ticket['asunto']).'</td>
-                                            <td class="px-6 py-4 text-center"><span class="px-3 py-1 rounded-full text-xs font-bold uppercase '.$estado_clase.'">'.htmlspecialchars($ticket['estado']).'</span></td>
-                                        </tr>';
-                                    }
-                                } else {
-                                    echo '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-500">No hay tickets registrados.</td></tr>';
-                                }
-                                ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ================= VISTA: PEDIDOS Y VENTAS ================= -->
-            <div id="vista-pedidos" class="vista-oculta">
-                <div class="flex justify-between items-end mb-6">
-                    <div>
-                        <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">Ventas y Entregas</p>
-                        <h1 class="text-3xl font-extrabold text-slate-800">Pedidos y Detalle de Compra</h1>
-                        <p class="text-slate-500 mt-1 text-sm">Consulta quién solicitó, su carrera, talla, método de pago y lo comprado.</p>
-                    </div>
-                    <div class="bg-white px-5 py-3 rounded-2xl border border-slate-200 shadow-sm text-right">
-                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total acumulado</p>
-                        <p class="text-xl font-extrabold text-emerald-600">$<?= number_format($ventas_mes, 2) ?></p>
-                    </div>
-                </div>
-
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                                    <th class="px-5 py-4 font-bold">Folio</th>
-                                    <th class="px-5 py-4 font-bold">Quién / Sesión</th>
-                                    <th class="px-5 py-4 font-bold">Carrera</th>
-                                    <th class="px-5 py-4 font-bold">Talla / Corte</th>
-                                    <th class="px-5 py-4 font-bold">Pago</th>
-                                    <th class="px-5 py-4 font-bold">Qué se compró</th>
-                                    <th class="px-5 py-4 font-bold text-right">Total</th>
-                                </tr>
-                            </thead>
-                            <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
-                                <?php
-                                if ($lista_pedidos && pg_num_rows($lista_pedidos) > 0) {
-                                    while ($ped = pg_fetch_assoc($lista_pedidos)) {
-                                        $folio = '#PED-' . str_pad((string)($ped['id_pedido'] ?? 0), 4, '0', STR_PAD_LEFT);
-                                        $quien = trim((string)($ped['quien_solicita'] ?? ''));
-                                        $usuario_ses = trim((string)($ped['usuario'] ?? ''));
-                                        $quien_mostrar = $quien !== '' ? $quien : ($usuario_ses !== '' ? $usuario_ses : 'No especificado');
-                                        $sub_usuario = ($usuario_ses !== '' && $usuario_ses !== $quien_mostrar) ? '<div class="text-[11px] text-slate-400">Sesión: '.htmlspecialchars($usuario_ses).'</div>' : '';
-
-                                        $carrera = htmlspecialchars((string)($ped['carrera'] ?? 'General / No aplica'));
-                                        $talla = htmlspecialchars((string)($ped['talla'] ?? 'N/A'));
-                                        $metodo = htmlspecialchars((string)($ped['metodo_pago'] ?? 'No indicado'));
-
-                                        $detalle_raw = (string)($ped['detalle'] ?? '');
-                                        if ($detalle_raw === '' && isset($ped['detalles'])) {
-                                            $detalle_raw = (string)$ped['detalles'];
-                                        }
-                                        $detalle_html = nl2br(htmlspecialchars($detalle_raw !== '' ? $detalle_raw : 'Sin detalle registrado.'));
-                                        $monto = floatval($ped['total'] ?? 0);
-
-                                        echo '
-                                        <tr class="hover:bg-slate-50 align-top transition-colors">
-                                            <td class="px-5 py-4 font-mono font-bold text-[#1B365D] whitespace-nowrap">'.$folio.'</td>
-                                            <td class="px-5 py-4">
-                                                <div class="font-bold text-slate-800">'.htmlspecialchars($quien_mostrar).'</div>
-                                                '.$sub_usuario.'
-                                            </td>
-                                            <td class="px-5 py-4">
-                                                <span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-block">'.$carrera.'</span>
-                                            </td>
-                                            <td class="px-5 py-4 font-semibold text-slate-700 whitespace-nowrap">'.$talla.'</td>
-                                            <td class="px-5 py-4 whitespace-nowrap">
-                                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-block">'.$metodo.'</span>
-                                            </td>
-                                            <td class="px-5 py-4 text-xs text-slate-600 leading-relaxed min-w-[240px]">'.$detalle_html.'</td>
-                                            <td class="px-5 py-4 text-right font-extrabold text-emerald-600 whitespace-nowrap">$'.number_format($monto, 2).'</td>
-                                        </tr>';
-                                    }
-                                } else {
-                                    echo '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">Aún no hay pedidos registrados en la base de datos.</td></tr>';
-                                }
-                                ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- ================= VISTA: INVENTARIO (CRUD) ================= -->
-            <div id="vista-inventario" class="vista-oculta">
-                <div class="flex justify-between items-end mb-6">
-                    <div>
-                        <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">Catálogo</p>
-                        <h1 class="text-3xl font-extrabold text-slate-800">Gestión de Inventario</h1>
-                        <p class="text-slate-500 mt-1 text-sm">Agrega, visualiza o edita productos de la tienda virtual.</p>
-                    </div>
-                    <button onclick="abrirModalAgregar()" class="bg-[#c95d2e] hover:bg-orange-700 px-6 py-3 rounded-xl text-white text-sm font-bold shadow-sm flex items-center transition-colors">
-                        <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                        Nuevo Producto
+                <?php else: ?>
+                    <button onclick="abrirAuth('login')" class="bg-[#1B365D] hover:bg-blue-900 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition-colors shadow-sm">
+                        Iniciar Sesión
                     </button>
+                <?php endif; ?>
+
+                <button onclick="abrirCarrito()" class="relative hover:text-[#1B365D] transition-colors focus:outline-none" title="Abrir Carrito">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    <span id="contador-carrito" class="absolute -top-1 -right-2 bg-tecnm-orange text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow-sm">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navegación por pestañas -->
+    <nav class="border-b border-gray-100 pb-4 mb-6 bg-white">
+        <ul class="flex flex-wrap justify-center space-x-8 text-sm font-bold text-slate-500">
+            <li data-tab="inicio" class="tab-btn text-tecnm-orange border-b-2 border-[#c95d2e] pb-4 -mb-[17px] cursor-pointer">Inicio</li>
+            <li data-tab="ropa" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Ropa oficial</li>
+            <li data-tab="utiles" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Utiles escolares</li>
+            <li data-tab="accesorios" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Accesorios</li>
+            <li data-tab="carreras" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Uniformes por carrera</li>
+            <li data-tab="comunidad" class="tab-btn hover:text-[#1B365D] border-b-2 border-transparent pb-4 -mb-[17px] cursor-pointer">Blog y Comunidad</li>
+        </ul>
+    </nav>
+
+    <main class="max-w-7xl mx-auto px-6 min-h-[500px]">
+        <?php
+        $todos_los_productos = [];
+        $query = "SELECT * FROM jh_productos WHERE stock > 0 ORDER BY id_producto ASC";
+        $result = @pg_query($conexion, $query);
+        if($result) { while ($p = pg_fetch_assoc($result)) { $todos_los_productos[] = $p; } }
+
+        $img_sueter_default = 'src/sueter.png';
+        foreach ($todos_los_productos as $prod_tmp) {
+            $n_tmp = strtolower($prod_tmp['nombre'] ?? '');
+            if ((strpos($n_tmp, 'sudadera') !== false || strpos($n_tmp, 'sueter') !== false) && !empty($prod_tmp['imagen'])) {
+                $img_sueter_default = $prod_tmp['imagen'];
+            }
+        }
+
+        function renderProducto($producto) {
+            $img = !empty($producto['imagen']) ? $producto['imagen'] : 'https://via.placeholder.com/500x500.png?text=Sin+Imagen';
+            $badge = (strtolower($producto['categoria']) == 'ropa') ? '<span class="absolute top-3 left-3 bg-tecnm-orange text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Más vendido</span>' : '<span class="absolute top-3 left-3 bg-[#1B365D] text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-sm z-10">Nuevo</span>';
+
+            $id_safe = $producto['id_producto'];
+            $nombre_safe = htmlspecialchars($producto['nombre'], ENT_QUOTES);
+            $precio_safe = $producto['precio'];
+            $cat_safe = htmlspecialchars($producto['categoria'], ENT_QUOTES);
+            $desc_safe = isset($producto['descripcion']) ? htmlspecialchars($producto['descripcion'], ENT_QUOTES) : 'Sin descripción.';
+            $stock = $producto['stock'];
+
+            echo '
+            <div onclick="abrirModalProducto('.$id_safe.', \''.$nombre_safe.'\', '.$precio_safe.', \''.$img.'\', \''.$cat_safe.'\', \''.$desc_safe.'\', '.$stock.', false, \'\')" class="card-producto group border border-slate-200 rounded-3xl p-4 hover:shadow-xl cursor-pointer transition-all bg-white flex flex-col" data-nombre="'.strtolower($nombre_safe).'">
+                <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-square mb-4">
+                    <img src="'.$img.'" alt="'.$nombre_safe.' - Tienda TecNM Huejutla" title="'.$nombre_safe.'" loading="lazy" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-700">
+                    '.$badge.'
                 </div>
-
-                <!-- Barra de Búsqueda y Filtro -->
-                <div class="flex flex-col md:flex-row gap-4 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-                    <div class="flex-1 relative">
-                        <input type="text" id="buscador-inventario" onkeyup="filtrarTabla()" placeholder="Buscar producto por nombre..." class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-10 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
-                        <svg class="absolute left-3 top-3.5 w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                <div class="flex-1 flex flex-col pointer-events-none">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">'.$cat_safe.'</span>
+                        <span class="text-[10px] font-bold text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded">Stock: '.$stock.'</span>
                     </div>
-                    <div class="md:w-64">
-                        <select id="filtro-categoria" onchange="filtrarTabla()" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] font-bold text-slate-600">
-                            <option value="todos">Todas las categorías</option>
-                            <option value="ropa">Ropa Oficial</option>
-                            <option value="utiles">Utiles Escolares</option>
-                            <option value="accesorios">Accesorios</option>
-                        </select>
+                    <h3 class="font-extrabold text-slate-800 leading-tight mb-3">'.$nombre_safe.'</h3>
+                    <div class="mt-auto">
+                        <p class="text-emerald-600 font-extrabold text-xl mb-4">$'.number_format($precio_safe, 2).'</p>
+                        <button class="w-full bg-slate-100 group-hover:bg-tecnm group-hover:text-white text-slate-600 font-bold py-3 rounded-xl transition-colors pointer-events-auto">
+                            <span>Ver detalles y comprar</span>
+                        </button>
                     </div>
                 </div>
+            </div>';
+        }
+        ?>
 
-                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left border-collapse" id="tabla-inventario">
-                            <thead>
-                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
-                                    <th class="px-6 py-4 font-bold">Producto</th>
-                                    <th class="px-6 py-4 font-bold text-center">Categoría</th>
-                                    <th class="px-6 py-4 font-bold text-center">Precio</th>
-                                    <th class="px-6 py-4 font-bold text-center">Stock</th>
-                                    <th class="px-6 py-4 font-bold text-right">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
-                                <?php
-                                if($lista_productos && pg_num_rows($lista_productos) > 0) {
-                                    while($prod = pg_fetch_assoc($lista_productos)) {
-                                        $img = !empty($prod['imagen']) ? $prod['imagen'] : 'https://via.placeholder.com/150';
-                                        
-                                        $id = $prod['id_producto'];
-                                        $nombre_safe = htmlspecialchars($prod['nombre'], ENT_QUOTES);
-                                        $cat_safe = htmlspecialchars($prod['categoria'], ENT_QUOTES);
-                                        $precio = $prod['precio'];
-                                        $stock = $prod['stock'];
-                                        $img_safe = htmlspecialchars($img, ENT_QUOTES);
-                                        $desc_safe = htmlspecialchars($prod['descripcion'] ?? '', ENT_QUOTES);
-
-                                        echo '
-                                        <tr class="hover:bg-slate-50 transition-colors fila-producto" data-nombre="'.strtolower($nombre_safe).'" data-categoria="'.strtolower($cat_safe).'">
-                                            <td class="px-6 py-4 flex items-center space-x-4">
-                                                <img src="'.$img_safe.'" class="w-12 h-12 object-cover rounded-lg border border-slate-200">
-                                                <span class="font-bold text-slate-800">'.$nombre_safe.'</span>
-                                            </td>
-                                            <td class="px-6 py-4 text-center">
-                                                <span class="bg-blue-50 text-blue-700 px-3 py-1 rounded text-xs font-bold uppercase">'.$cat_safe.'</span>
-                                            </td>
-                                            <td class="px-6 py-4 text-center font-extrabold text-emerald-600">$'.number_format($precio, 2).'</td>
-                                            <td class="px-6 py-4 text-center font-bold text-slate-600">'.$stock.'</td>
-                                            <td class="px-6 py-4 text-right">
-                                                <div class="flex justify-end space-x-2">
-                                                    <button type="button" onclick="abrirModalEditar('.$id.', \''.$nombre_safe.'\', \''.$cat_safe.'\', '.$precio.', '.$stock.', \''.$img_safe.'\', \''.$desc_safe.'\')" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition-colors" title="Editar Producto">
-                                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                                    </button>
-                                                    
-                                                    <form action="admin.php" method="POST" onsubmit="return confirm(\'¿Estás seguro de que deseas eliminar este producto?\');">
-                                                        <input type="hidden" name="id_producto" value="'.$id.'">
-                                                        <button type="submit" name="eliminar_producto" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors inline-flex items-center" title="Eliminar">
-                                                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                                        </button>
-                                                    </form>
-                                                </div>
-                                            </td>
-                                        </tr>';
-                                    }
-                                } else {
-                                    echo '<tr id="fila-vacia"><td colspan="5" class="px-6 py-8 text-center text-slate-500">El catálogo está vacío.</td></tr>';
-                                }
-                                ?>
-                                <tr id="fila-no-resultados" style="display:none;"><td colspan="5" class="px-6 py-8 text-center text-slate-500">No se encontraron productos con esa búsqueda.</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
+        <!-- Pestaña Inicio -->
+        <section id="inicio" class="tab-content block">
+            <div class="relative bg-slate-800 rounded-3xl overflow-hidden h-[400px] flex items-center mb-16 shadow-lg">
+                <div class="absolute inset-0 bg-gradient-to-r from-[#1B365D] to-transparent z-10"></div>
+                <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=2070&auto=format&fit=crop" alt="Comunidad estudiantil TecNM Huejutla" title="Colección Institucional TecNM 2026" class="absolute inset-0 w-full h-full object-cover opacity-60">
+                <div class="relative z-20 p-12 max-w-xl text-white">
+                    <span class="bg-tecnm-orange text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider mb-4 inline-block">Nueva Colección 2026</span>
+                    <h2 class="text-5xl font-extrabold mb-4 leading-tight">Nuevos uniformes<br>de <span class="text-tecnm-orange">Sistemas</span></h2>
+                    <p class="text-slate-200 mb-8 text-lg">Viste con orgullo tu identidad TecNM. Prendas oficiales y de calidad.</p>
+                    <button onclick="document.querySelector('[data-tab=\'ropa\']').click()" class="bg-tecnm-orange hover:bg-orange-700 px-8 py-3 rounded-full font-bold transition-colors">Ir al catálogo →</button>
                 </div>
             </div>
+            <div class="mb-16">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Selección del campus</h3>
+                <h2 class="text-2xl font-extrabold text-slate-800 mb-8">Productos destacados</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <?php $c=0; foreach ($todos_los_productos as $p) { if($c>=4) break; renderProducto($p); $c++; } ?>
+                </div>
+            </div>
+        </section>
 
-        </div>
+        <!-- Pestaña Ropa -->
+        <section id="ropa" class="tab-content hidden mb-16">
+            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Ropa Oficial Institucional</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+                <?php foreach ($todos_los_productos as $p) { if (strtolower($p['categoria']) == 'ropa') renderProducto($p); } ?>
+            </div>
+        </section>
+
+        <!-- Pestaña Utiles -->
+        <section id="utiles" class="tab-content hidden mb-16">
+            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Utiles Escolares</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+                <?php
+                foreach ($todos_los_productos as $p) {
+                    $cat_limpia = strtolower(trim($p['categoria'] ?? ''));
+                    if (in_array($cat_limpia, ['utiles', 'utiles escolares'], true) || strpos($cat_limpia, 'util') !== false) {
+                        renderProducto($p);
+                    }
+                }
+                ?>
+            </div>
+        </section>
+
+        <!-- Pestaña Accesorios -->
+        <section id="accesorios" class="tab-content hidden mb-16">
+            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-2 border-b pb-4">Accesorios TecNM</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mt-8">
+                <?php foreach ($todos_los_productos as $p) { if (strtolower($p['categoria']) == 'accesorios') renderProducto($p); } ?>
+            </div>
+        </section>
+
+        <!-- Pestaña Carreras -->
+        <section id="carreras" class="tab-content hidden mb-16">
+            <div class="text-center mb-12">
+                <h2 class="text-3xl font-extrabold text-[#1B365D] mb-4">Uniformes por Carrera</h2>
+                <p class="text-slate-500 max-w-2xl mx-auto">Selecciona tu ingeniería para elegir talla, corte (Hombre/Mujer) y nombre bordado.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                <div onclick="abrirUniformeCarrera('Sistemas Computacionales', 'Uniforme Oficial Sistemas Computacionales', 350.00, 'src/playera_sistemas.jpg', 'Polo oficial de Ingeniería en Sistemas Computacionales con logotipo TecNM en pecho, diseño en espalda y detalle de circuito en manga.', 50)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                    <div class="bg-blue-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">💻</div>
+                    <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Sistemas Computacionales</h3>
+                    <p class="text-slate-500 text-sm mb-4">Color oficial: Azul Marino</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
+                </div>
+                <div onclick="abrirUniformeCarrera('Agronomía', 'Uniforme Oficial Agronomía', 350.00, '<?= htmlspecialchars($img_sueter_default, ENT_QUOTES) ?>', 'Uniforme oficial de Ingeniería en Agronomía en tono verde esmeralda con identidad TecNM.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                    <div class="bg-green-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">🌱</div>
+                    <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Agronomía</h3>
+                    <p class="text-slate-500 text-sm mb-4">Color oficial: Verde Esmeralda</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
+                </div>
+                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, 'src/playera_sistemas.jpg', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                    <div class="bg-orange-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">📊</div>
+                    <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Gestión Empresarial</h3>
+                    <p class="text-slate-500 text-sm mb-4">Color oficial: Naranja</p>
+                    <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Pestaña Comunidad, Blog, Share Social y Webconferences (Módulos 1.3, 2.1 y 2.3) -->
+        <section id="comunidad" class="tab-content hidden mb-16">
+            <h2 class="text-3xl font-extrabold text-[#1B365D] mb-6 border-b pb-4">Blog Institucional y Canales de Colaboración</h2>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <article class="border border-slate-200 rounded-3xl p-6 bg-white shadow-sm">
+                    <span class="text-xs font-bold text-tecnm-orange uppercase">Artículo Optimizado SEO</span>
+                    <h3 class="text-xl font-extrabold text-slate-800 mt-1 mb-3">Lineamientos de Identidad Institucional para Congresos y Visitas Industriales</h3>
+                    <p class="text-sm text-slate-600 mb-4 leading-relaxed">Conoce las prendas oficiales requeridas para representar al TecNM Campus Huejutla en eventos académicos nacionales, hackathons y prácticas profesionales.</p>
+                    <div class="flex items-center space-x-4 pt-4 border-t border-slate-100 text-xs font-bold">
+                        <span class="text-slate-400">Compartir entrada:</span>
+                        <a href="https://www.facebook.com/sharer/sharer.php?u=https://huejutla.tecnm.mx" target="_blank" class="text-blue-600 hover:underline">Facebook</a>
+                        <a href="https://twitter.com/intent/tweet?text=Tienda+Institucional+TecNM+Huejutla" target="_blank" class="text-sky-500 hover:underline">X (Twitter)</a>
+                        <a href="https://api.whatsapp.com/send?text=Tienda+Oficial+TecNM+Huejutla" target="_blank" class="text-emerald-600 hover:underline">WhatsApp</a>
+                    </div>
+                </article>
+
+                <article class="border border-slate-200 rounded-3xl p-6 bg-slate-50 shadow-sm flex flex-col justify-between">
+                    <div>
+                        <span class="text-xs font-bold text-blue-600 uppercase">Webconferences y Atención en Vivo</span>
+                        <h3 class="text-xl font-extrabold text-[#1B365D] mt-1 mb-3">Sesiones de Atención para Pedidos por Grupo</h3>
+                        <p class="text-sm text-slate-600 mb-4">Únete a nuestras salas de videoconferencia (Google Meet / Microsoft Teams) para coordinar pedidos de generación, bordados personalizados o soporte en vivo.</p>
+                    </div>
+                    <div class="flex space-x-3">
+                        <a href="https://meet.google.com/" target="_blank" class="bg-[#1B365D] text-white text-xs font-bold px-4 py-3 rounded-xl hover:bg-blue-900 transition-colors">🎥 Sala Google Meet</a>
+                        <a href="soporte.php" class="bg-tecnm-orange text-white text-xs font-bold px-4 py-3 rounded-xl hover:bg-orange-700 transition-colors">🛠️ Mesa de Ayuda ITIL</a>
+                    </div>
+                </article>
+            </div>
+        </section>
     </main>
 
-    <!-- Scripts -->
+    <!-- Footer -->
+    <footer class="bg-tecnm text-white pt-16 pb-8 mt-8">
+        <div class="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-4 gap-12 border-b border-blue-800 pb-12 mb-8">
+            <div>
+                <div class="flex items-center space-x-3 mb-6">
+                    <img src="src/original_Logo-TecNM-2017.png" alt="Logo TecNM Huejutla" title="TecNM Campus Huejutla" class="h-10 w-auto bg-white p-1 rounded">
+                    <div><h4 class="font-extrabold text-lg leading-tight">TecNM Huejutla</h4></div>
+                </div>
+                <p class="text-xs text-blue-200">Tienda oficial del Instituto Tecnológico de Huejutla.</p>
+            </div>
+            <div>
+                <h4 class="font-bold text-sm mb-6 text-white">Información</h4>
+                <ul class="space-y-3 text-sm text-blue-200">
+                    <li><a href="admin.php" class="hover:text-white">Acceso administrativo</a></li>
+                    <li><a href="soporte.php" class="hover:text-white">Mesa de Ayuda (ITIL)</a></li>
+                    <li><a href="sitemap.php" target="_blank" class="hover:text-white">Sitemap XML Dinámico</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4 class="font-bold text-sm mb-6 text-white">Redes Corporativas</h4>
+                <ul class="space-y-3 text-sm text-blue-200">
+                    <li><a href="https://www.facebook.com/" target="_blank" class="hover:text-white">Facebook Oficial</a></li>
+                    <li><a href="https://huejutla.tecnm.mx" target="_blank" class="hover:text-white">Portal Institucional</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="max-w-7xl mx-auto px-6 text-center text-xs text-blue-400">
+            &copy; 2026 TecNM Campus Huejutla - Proyecto GTE.
+        </div>
+    </footer>
+
+    <!-- Scripts de Interacción -->
     <script>
-        function cambiarVista(vistaId, btn) {
-            document.querySelectorAll('.menu-btn').forEach(b => {
-                b.classList.remove('bg-white', 'text-tecnm-dark', 'shadow-sm', 'font-bold');
-                b.classList.add('text-blue-200', 'hover:bg-white/5', 'font-medium');
-                const ind = b.querySelector('.indicador');
-                if (ind) ind.classList.add('hidden');
+        const CATALOGO_BD = <?php echo json_encode($todos_los_productos, JSON_UNESCAPED_UNICODE); ?>;
+        const SESION_ACTIVA = <?php echo $hay_sesion ? 'true' : 'false'; ?>;
+
+        function esPrendaProducto(categoria, nombre = '', esCarrera = false) {
+            if (esCarrera) return true;
+            const cat = (categoria || '').toLowerCase().trim();
+            const nom = (nombre || '').toLowerCase().trim();
+            if (['ropa', 'uniforme', 'uniformes'].includes(cat)) return true;
+            return ['playera', 'polo', 'sudadera', 'sueter', 'suéter', 'uniforme', 'camisa', 'chamarra'].some(p => nom.includes(p));
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('text-tecnm-orange', 'border-[#c95d2e]');
+                    b.classList.add('border-transparent');
+                });
+                btn.classList.add('text-tecnm-orange', 'border-[#c95d2e]');
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.replace('block', 'hidden'));
+                document.getElementById(btn.getAttribute('data-tab')).classList.replace('hidden', 'block');
+                window.scrollTo({ top: 100, behavior: 'smooth' });
             });
-            btn.classList.remove('text-blue-200', 'hover:bg-white/5', 'font-medium');
-            btn.classList.add('bg-white', 'text-tecnm-dark', 'shadow-sm', 'font-bold');
-            const indActivo = btn.querySelector('.indicador');
-            if (indActivo) indActivo.classList.remove('hidden');
-
-            ['resumen', 'pedidos', 'inventario'].forEach(id => {
-                const el = document.getElementById('vista-' + id);
-                if (!el) return;
-                if (id === vistaId) {
-                    el.classList.remove('vista-oculta');
-                    el.classList.add('vista-activa');
-                } else {
-                    el.classList.remove('vista-activa');
-                    el.classList.add('vista-oculta');
-                }
-            });
-        }
-
-        function filtrarTabla() {
-            const buscador = document.getElementById('buscador-inventario').value.toLowerCase();
-            const categoria = document.getElementById('filtro-categoria').value.toLowerCase();
-            const filas = document.querySelectorAll('.fila-producto');
-            let visibles = 0;
-
-            filas.forEach(fila => {
-                const nombreProd = fila.getAttribute('data-nombre');
-                const catProd = fila.getAttribute('data-categoria').replace('ú', 'u'); 
-                const catFiltro = categoria.replace('ú', 'u');
-
-                const coincideBusqueda = nombreProd.includes(buscador);
-                const coincideCategoria = (catFiltro === 'todos') || (catProd === catFiltro);
-
-                if (coincideBusqueda && coincideCategoria) {
-                    fila.style.display = '';
-                    visibles++;
-                } else {
-                    fila.style.display = 'none';
-                }
-            });
-
-            const sinResultados = document.getElementById('fila-no-resultados');
-            if(visibles === 0 && filas.length > 0) {
-                sinResultados.style.display = '';
-            } else {
-                sinResultados.style.display = 'none';
-            }
-        }
-
-        function abrirModalAgregar() {
-            document.getElementById('modal-agregar').classList.remove('hidden');
-            document.getElementById('modal-agregar').classList.add('flex');
-        }
-        function cerrarModalAgregar() {
-            document.getElementById('modal-agregar').classList.add('hidden');
-            document.getElementById('modal-agregar').classList.remove('flex');
-        }
-
-        function abrirModalEditar(id, nombre, categoria, precio, stock, imagen, descripcion) {
-            document.getElementById('edit-id').value = id;
-            document.getElementById('edit-nombre').value = nombre;
-            document.getElementById('edit-categoria').value = categoria;
-            document.getElementById('edit-precio').value = precio;
-            document.getElementById('edit-stock').value = stock;
-            document.getElementById('edit-imagen').value = imagen;
-            document.getElementById('edit-descripcion').value = descripcion;
-
-            document.getElementById('modal-editar').classList.remove('hidden');
-            document.getElementById('modal-editar').classList.add('flex');
-        }
-        function cerrarModalEditar() {
-            document.getElementById('modal-editar').classList.add('hidden');
-            document.getElementById('modal-editar').classList.remove('flex');
-        }
-
-        const ctx = document.getElementById('graficaTrafico').getContext('2d');
-        let gradientBlue = ctx.createLinearGradient(0, 0, 0, 300);
-        gradientBlue.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
-        gradientBlue.addColorStop(1, 'rgba(37, 99, 235, 0)');
-        let gradientGreen = ctx.createLinearGradient(0, 0, 0, 300);
-        gradientGreen.addColorStop(0, 'rgba(16, 185, 129, 0.2)');
-        gradientGreen.addColorStop(1, 'rgba(16, 185, 129, 0)');
-
-        new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: ['1 Jun', '5 Jun', '9 Jun', '13 Jun', '17 Jun', '21 Jun', '25 Jun', '30 Jun'],
-                datasets: [
-                    { label: 'Visitas', data: [1000, 1200, 1100, 1500, 1400, 1800, 1700, 2200], borderColor: '#2563EB', backgroundColor: gradientBlue, borderWidth: 3, pointBackgroundColor: '#ffffff', pointBorderColor: '#2563EB', pointRadius: 4, fill: true, tension: 0.4 },
-                    { label: 'Sesiones', data: [700, 1000, 800, 1300, 1000, 1500, 1300, 1900], borderColor: '#10B981', backgroundColor: gradientGreen, borderWidth: 3, pointBackgroundColor: '#ffffff', pointBorderColor: '#10B981', pointRadius: 4, fill: true, tension: 0.4 }
-                ]
-            },
-            options: {
-                responsive: true, maintainAspectRatio: false,
-                plugins: { legend: { position: 'top', align: 'start' } },
-                scales: { y: { beginAtZero: true, max: 3000, border: { display: false } }, x: { border: { display: false }, grid: { display: false } } }
-            }
         });
+
+        function filtrarProductosTienda() {
+            const q = document.getElementById('buscador-principal').value.toLowerCase();
+            document.querySelectorAll('.card-producto').forEach(card => {
+                card.style.display = card.getAttribute('data-nombre').includes(q) ? '' : 'none';
+            });
+        }
+
+        function abrirAuth(tipo) {
+            document.getElementById('modal-auth').classList.remove('hidden');
+            document.getElementById('modal-auth').classList.add('flex');
+            cambiarFormulario(tipo);
+        }
+        function cerrarAuth() {
+            document.getElementById('modal-auth').classList.add('hidden');
+            document.getElementById('modal-auth').classList.remove('flex');
+        }
+        function cambiarFormulario(tipo) {
+            if(tipo === 'login') {
+                document.getElementById('form-login-container').classList.remove('hidden');
+                document.getElementById('form-registro-container').classList.add('hidden');
+            } else {
+                document.getElementById('form-login-container').classList.add('hidden');
+                document.getElementById('form-registro-container').classList.remove('hidden');
+            }
+        }
+
+        let productoActual = null;
+        function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock, esCarrera = false, carreraNombre = '') {
+            const esPrenda = esPrendaProducto(categoria, nombre, esCarrera);
+            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera, carreraNombre, esPrenda };
+            document.getElementById('modal-img').src = img;
+            document.getElementById('modal-categoria').innerText = categoria;
+            document.getElementById('modal-nombre').innerText = nombre;
+            document.getElementById('modal-precio').innerText = '$' + parseFloat(precio).toFixed(2);
+            document.getElementById('modal-descripcion').innerText = descripcion;
+            document.getElementById('modal-stock').innerText = `Stock: ${stock}`;
+            document.getElementById('modal-cantidad').value = 1;
+
+            const bloqueRopa = document.getElementById('bloque-ropa-general');
+            const bloqueCarrera = document.getElementById('bloque-personalizacion-carrera');
+
+            if (esCarrera) {
+                bloqueRopa.classList.add('hidden');
+                bloqueCarrera.classList.remove('hidden');
+                document.getElementById('select-talla-carrera').value = 'M';
+                document.getElementById('select-genero-carrera').value = 'Hombre';
+                document.getElementById('input-nombre-bordado').value = '';
+            } else {
+                bloqueCarrera.classList.add('hidden');
+                if (esPrenda) {
+                    bloqueRopa.classList.remove('hidden');
+                } else {
+                    bloqueRopa.classList.add('hidden');
+                }
+            }
+
+            document.getElementById('modal-producto').classList.remove('hidden');
+            document.getElementById('modal-producto').classList.add('flex');
+        }
+
+        function abrirUniformeCarrera(carrera, tituloDefault, precioDefault, imgDefault, descDefault, stockDefault) {
+            const esSistemas = carrera.toLowerCase().includes('sistemas');
+            const palabraClave = esSistemas ? 'playera' : 'sudadera';
+            const coincidencia = CATALOGO_BD.find(item => (item.nombre || '').toLowerCase().includes(palabraClave));
+
+            const idProd = coincidencia ? parseInt(coincidencia.id_producto, 10) : 1;
+            const nombreProd = coincidencia ? coincidencia.nombre : tituloDefault;
+            const precioProd = coincidencia ? parseFloat(coincidencia.precio) : precioDefault;
+            const imgProd = esSistemas
+                ? 'src/playera_sistemas.jpg'
+                : ((coincidencia && coincidencia.imagen) ? coincidencia.imagen : imgDefault);
+            const descProd = esSistemas
+                ? 'Polo oficial de Ingeniería en Sistemas Computacionales con logotipo TecNM en pecho, diseño en espalda y detalle de circuito en manga.'
+                : ((coincidencia && coincidencia.descripcion) ? coincidencia.descripcion : descDefault);
+            const stockProd = coincidencia ? parseInt(coincidencia.stock, 10) : stockDefault;
+
+            abrirModalProducto(
+                idProd,
+                `${nombreProd} - ${carrera}`,
+                precioProd,
+                imgProd,
+                `Uniforme por Carrera (${carrera})`,
+                descProd,
+                stockProd,
+                true,
+                carrera
+            );
+        }
+
+        function cerrarModalProducto() {
+            document.getElementById('modal-producto').classList.add('hidden');
+            document.getElementById('modal-producto').classList.remove('flex');
+        }
+        function cambiarCantidadModal(cambio) {
+            let input = document.getElementById('modal-cantidad');
+            let nueva = parseInt(input.value) + cambio;
+            if (nueva >= 1 && nueva <= productoActual.stock) input.value = nueva;
+        }
+        function agregarDesdeModal() {
+            let cantidad = parseInt(document.getElementById('modal-cantidad').value);
+            let nombreVar = productoActual.nombre;
+            let meta = {
+                categoria: productoActual.categoria || '',
+                esPrenda: !!productoActual.esPrenda,
+                carrera: productoActual.carreraNombre || '',
+                talla: '',
+                genero: '',
+                bordado: ''
+            };
+
+            if (productoActual.esCarrera) {
+                meta.talla = document.getElementById('select-talla-carrera').value;
+                meta.genero = document.getElementById('select-genero-carrera').value;
+                meta.bordado = document.getElementById('input-nombre-bordado').value.trim();
+                nombreVar += ` [Carrera: ${meta.carrera} | Talla: ${meta.talla} | ${meta.genero}${meta.bordado ? ' | Para: ' + meta.bordado : ''}]`;
+            } else if (productoActual.esPrenda) {
+                meta.talla = document.getElementById('select-talla').value;
+                meta.genero = document.getElementById('select-color').value;
+                nombreVar += ` (Talla: ${meta.talla}, ${meta.genero})`;
+            }
+
+            agregarAlCarrito(productoActual.id, nombreVar, productoActual.precio, productoActual.img, cantidad, meta);
+            cerrarModalProducto();
+        }
+
+        let carrito = JSON.parse(localStorage.getItem('carritoTecNM')) || [];
+        function guardarCarrito() { localStorage.setItem('carritoTecNM', JSON.stringify(carrito)); }
+        function agregarAlCarrito(id, nombre, precio, img, cant, meta = {}) {
+            const item = carrito.find(p => p.nombre === nombre && p.id === id);
+            if (item) item.cantidad += cant;
+            else carrito.push({
+                id,
+                nombre,
+                precio,
+                img,
+                cantidad: cant,
+                categoria: meta.categoria || '',
+                esPrenda: !!meta.esPrenda,
+                carrera: meta.carrera || '',
+                talla: meta.talla || '',
+                genero: meta.genero || '',
+                bordado: meta.bordado || ''
+            });
+            guardarCarrito();
+            actualizarUI();
+            abrirCarrito();
+        }
+        function eliminarDelCarrito(nombre) {
+            carrito = carrito.filter(p => p.nombre !== nombre);
+            guardarCarrito();
+            actualizarUI();
+        }
+        function actualizarUI() {
+            const lista = document.getElementById('lista-carrito');
+            let total = 0, cantTotal = 0;
+            lista.innerHTML = '';
+            if (carrito.length === 0) {
+                lista.innerHTML = '<div class="text-center text-slate-400 mt-10">🛒 Tu carrito está vacío</div>';
+            } else {
+                carrito.forEach(p => {
+                    total += p.precio * p.cantidad;
+                    cantTotal += p.cantidad;
+                    lista.innerHTML += `
+                        <div class="flex items-center space-x-4 bg-white p-3 rounded-xl border border-gray-100 shadow-sm">
+                            <img src="${p.img}" alt="${p.nombre}" title="${p.nombre}" class="w-16 h-16 object-cover rounded-lg">
+                            <div class="flex-1">
+                                <h4 class="font-bold text-slate-800 text-sm">${p.nombre}</h4>
+                                <p class="text-emerald-600 font-extrabold text-sm">$${p.precio.toFixed(2)} (x${p.cantidad})</p>
+                            </div>
+                            <button onclick="eliminarDelCarrito('${p.nombre}')" class="text-red-400 p-2">✕</button>
+                        </div>`;
+                });
+            }
+            document.getElementById('total-carrito').innerText = '$' + total.toFixed(2);
+            document.getElementById('contador-carrito').innerText = cantTotal;
+        }
+        function abrirCarrito() { document.getElementById('sidebar-carrito').classList.remove('translate-x-full'); document.getElementById('overlay-carrito').classList.remove('hidden'); }
+        function cerrarCarrito() { document.getElementById('sidebar-carrito').classList.add('translate-x-full'); document.getElementById('overlay-carrito').classList.add('hidden'); }
+
+        function procesarPago() {
+            if (carrito.length === 0) return alert('El carrito está vacío');
+            if (!SESION_ACTIVA) {
+                alert('Inicia sesión para continuar a la confirmación y pago.');
+                cerrarCarrito();
+                abrirAuth('login');
+                return;
+            }
+            guardarCarrito();
+            window.open('checkout.php', '_blank');
+        }
+
+        const paramsUrl = new URLSearchParams(window.location.search);
+        if (paramsUrl.get('login_requerido') === '1' && !SESION_ACTIVA) {
+            abrirAuth('login');
+        }
+
+        actualizarUI();
     </script>
 </body>
 </html>
