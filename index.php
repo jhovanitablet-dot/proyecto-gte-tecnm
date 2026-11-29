@@ -155,7 +155,7 @@ require_once 'conexion.php';
                         </div>
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 mb-1 text-xs">Nombre a bordar</label>
+                        <label class="block font-bold text-slate-700 mb-1 text-xs">Quién / Nombre a bordar</label>
                         <input type="text" id="input-nombre-bordado" maxlength="35" placeholder="Ej. Héctor Jhovani" class="w-full border border-slate-200 bg-white rounded-xl p-2.5 text-sm focus:outline-none focus:border-[#1B365D]">
                     </div>
                 </div>
@@ -288,7 +288,7 @@ require_once 'conexion.php';
             $stock = $producto['stock'];
 
             echo '
-            <div onclick="abrirModalProducto('.$id_safe.', \''.$nombre_safe.'\', '.$precio_safe.', \''.$img.'\', \''.$cat_safe.'\', \''.$desc_safe.'\', '.$stock.', false)" class="card-producto group border border-slate-200 rounded-3xl p-4 hover:shadow-xl cursor-pointer transition-all bg-white flex flex-col" data-nombre="'.strtolower($nombre_safe).'">
+            <div onclick="abrirModalProducto('.$id_safe.', \''.$nombre_safe.'\', '.$precio_safe.', \''.$img.'\', \''.$cat_safe.'\', \''.$desc_safe.'\', '.$stock.', false, \'\')" class="card-producto group border border-slate-200 rounded-3xl p-4 hover:shadow-xl cursor-pointer transition-all bg-white flex flex-col" data-nombre="'.strtolower($nombre_safe).'">
                 <div class="relative rounded-2xl overflow-hidden bg-slate-100 aspect-square mb-4">
                     <img src="'.$img.'" alt="'.$nombre_safe.' - Tienda TecNM Huejutla" title="'.$nombre_safe.'" loading="lazy" class="object-cover w-full h-full group-hover:scale-105 transition-transform duration-700">
                     '.$badge.'
@@ -381,7 +381,7 @@ require_once 'conexion.php';
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Verde Esmeralda</p>
                     <span class="inline-block bg-slate-100 group-hover:bg-[#1B365D] group-hover:text-white text-slate-700 text-xs font-bold px-4 py-2 rounded-xl transition-colors">Personalizar uniforme →</span>
                 </div>
-                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, 'src/playera_sistemas_2.jpg', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
+                <div onclick="abrirUniformeCarrera('Gestión Empresarial', 'Uniforme Oficial Gestión Empresarial', 350.00, 'src/playera_sistemas.jpg', 'Uniforme oficial de Ingeniería en Gestión Empresarial en tono naranja institucional.', 30)" class="border border-slate-200 p-8 rounded-3xl text-center hover:shadow-xl cursor-pointer bg-white group transition-all">
                     <div class="bg-orange-50 w-20 h-20 mx-auto rounded-full flex items-center justify-center text-4xl mb-6">📊</div>
                     <h3 class="font-extrabold text-xl text-[#1B365D] mb-2">Gestión Empresarial</h3>
                     <p class="text-slate-500 text-sm mb-4">Color oficial: Naranja</p>
@@ -496,8 +496,8 @@ require_once 'conexion.php';
         }
 
         let productoActual = null;
-        function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock, esCarrera = false) {
-            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera };
+        function abrirModalProducto(id, nombre, precio, img, categoria, descripcion, stock, esCarrera = false, carreraNombre = '') {
+            productoActual = { id, nombre, precio, img, categoria, stock, esCarrera, carreraNombre };
             document.getElementById('modal-img').src = img;
             document.getElementById('modal-categoria').innerText = categoria;
             document.getElementById('modal-nombre').innerText = nombre;
@@ -537,7 +537,7 @@ require_once 'conexion.php';
             const nombreProd = coincidencia ? coincidencia.nombre : tituloDefault;
             const precioProd = coincidencia ? parseFloat(coincidencia.precio) : precioDefault;
             const imgProd = esSistemas
-                ? 'src/playera_sistemas_2.jpg'
+                ? 'src/playera_sistemas.jpg'
                 : ((coincidencia && coincidencia.imagen) ? coincidencia.imagen : imgDefault);
             const descProd = esSistemas
                 ? 'Polo oficial de Ingeniería en Sistemas Computacionales con logotipo TecNM en pecho, diseño en espalda y detalle de circuito en manga.'
@@ -552,7 +552,8 @@ require_once 'conexion.php';
                 `Uniforme por Carrera (${carrera})`,
                 descProd,
                 stockProd,
-                true
+                true,
+                carrera
             );
         }
 
@@ -568,26 +569,44 @@ require_once 'conexion.php';
         function agregarDesdeModal() {
             let cantidad = parseInt(document.getElementById('modal-cantidad').value);
             let nombreVar = productoActual.nombre;
+            let meta = {
+                carrera: productoActual.carreraNombre || '',
+                talla: '',
+                genero: '',
+                bordado: ''
+            };
 
             if (productoActual.esCarrera) {
-                const talla = document.getElementById('select-talla-carrera').value;
-                const genero = document.getElementById('select-genero-carrera').value;
-                const bordado = document.getElementById('input-nombre-bordado').value.trim();
-                nombreVar += ` [Talla: ${talla}, ${genero}${bordado ? ', Bordado: ' + bordado : ''}]`;
+                meta.talla = document.getElementById('select-talla-carrera').value;
+                meta.genero = document.getElementById('select-genero-carrera').value;
+                meta.bordado = document.getElementById('input-nombre-bordado').value.trim();
+                nombreVar += ` [Carrera: ${meta.carrera} | Talla: ${meta.talla} | ${meta.genero}${meta.bordado ? ' | Para: ' + meta.bordado : ''}]`;
             } else if (productoActual.categoria.toLowerCase() === 'ropa') {
-                nombreVar += ` (Talla: ${document.getElementById('select-talla').value}, ${document.getElementById('select-color').value})`;
+                meta.talla = document.getElementById('select-talla').value;
+                meta.genero = document.getElementById('select-color').value;
+                nombreVar += ` (Talla: ${meta.talla}, ${meta.genero})`;
             }
 
-            agregarAlCarrito(productoActual.id, nombreVar, productoActual.precio, productoActual.img, cantidad);
+            agregarAlCarrito(productoActual.id, nombreVar, productoActual.precio, productoActual.img, cantidad, meta);
             cerrarModalProducto();
         }
 
         let carrito = JSON.parse(localStorage.getItem('carritoTecNM')) || [];
         function guardarCarrito() { localStorage.setItem('carritoTecNM', JSON.stringify(carrito)); }
-        function agregarAlCarrito(id, nombre, precio, img, cant) {
+        function agregarAlCarrito(id, nombre, precio, img, cant, meta = {}) {
             const item = carrito.find(p => p.nombre === nombre && p.id === id);
             if (item) item.cantidad += cant;
-            else carrito.push({ id, nombre, precio, img, cantidad: cant });
+            else carrito.push({
+                id,
+                nombre,
+                precio,
+                img,
+                cantidad: cant,
+                carrera: meta.carrera || '',
+                talla: meta.talla || '',
+                genero: meta.genero || '',
+                bordado: meta.bordado || ''
+            });
             guardarCarrito();
             actualizarUI();
             abrirCarrito();

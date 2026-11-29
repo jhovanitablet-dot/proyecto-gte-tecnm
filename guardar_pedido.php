@@ -1,37 +1,76 @@
 <?php
+session_start();
+header('Content-Type: application/json; charset=utf-8');
 require_once 'conexion.php';
-$data = json_decode(file_get_contents('php://input'), true);
 
-if($data && isset($data['carrito']) && count($data['carrito']) > 0) {
-    $total = floatval($data['total']);
-    $detalles = pg_escape_string($conexion, json_encode($data['carrito']));
-    
-    // Iniciar transacción SQL para asegurar que ambas consultas se ejecuten juntas
-    pg_query($conexion, "BEGIN");
-    
-    // 1. Guardar el pedido
-    $query_pedido = "INSERT INTO jh_pedidos (total, detalles) VALUES ($total, '$detalles')";
-    $res_pedido = pg_query($conexion, $query_pedido);
-    
-    // 2. Descontar el stock de cada producto
-    $stock_ok = true;
-    foreach($data['carrito'] as $item) {
-        $id = intval($item['id']);
-        $cant = intval($item['cantidad']);
-        $query_stock = "UPDATE jh_productos SET stock = stock - $cant WHERE id_producto = $id";
-        $res_stock = pg_query($conexion, $query_stock);
-        if(!$res_stock) $stock_ok = false;
-    }
-    
-    // Confirmar o revertir cambios
-    if($res_pedido && $stock_ok) {
-        pg_query($conexion, "COMMIT");
-        echo json_encode(['status' => 'success']);
-    } else {
-        pg_query($conexion, "ROLLBACK");
-        echo json_encode(['status' => 'error']);
-    }
-} else {
-    echo json_encode(['status' => 'empty']);
+$raw = file_get_contents('php://input');
+$data = json_decode($raw, true);
+
+if (!$data || empty($data['carrito']) || !is_array($data['carrito'])) {
+    echo json_encode(['status' => 'error', 'message' => 'Carrito vacío o inválido']);
+    exit;
 }
-?>
+
+$cliente_sesion = $_SESSION['usuario'] ?? 'Invitado / Sin sesión';
+$total = isset($data['total']) ? floatval($data['total']) : 0;
+
+$lineas_detalle = [];
+$quienes_bordado = [];
+$carreras_detectadas = [];
+$tallas_detectadas = [];
+
+foreach ($data['carrito'] as $item) {
+    $nombre = trim($item['nombre'] ?? 'Producto');
+    $cant = max(1, intval($item['cantidad'] ?? 1));
+    $precio = floatval($item['precio'] ?? 0);
+    $carrera = trim($item['carrera'] ?? '');
+    $talla = trim($item['talla'] ?? '');
+    $genero = trim($item['genero'] ?? '');
+    $bordado = trim($item['bordado'] ?? '');
+
+    if ($carrera !== '' && !in_array($carrera, $carreras_detectadas, true)) {
+        $carreras_detectadas[] = $carrera;
+    }
+
+    $etiqueta_talla = trim($talla . ($genero !== '' ? " ($genero)" : ''));
+    if ($etiqueta_talla !== '' && !in_array($etiqueta_talla, $tallas_detectadas, true)) {
+        $tallas_detectadas[] = $etiqueta_talla;
+    }
+
+    if ($bordado !== '' && !in_array($bordado, $quienes_bordado, true)) {
+        $quienes_bordado[] = $bordado;
+    }
+
+    $extra = [];
+    if ($carrera !== '') $extra[] = "Carrera: $carrera";
+    if ($talla !== '') $extra[] = "Talla: $talla";
+    if ($genero !== '') $extra[] = "Corte: $genero";
+    if ($bordado !== '') $extra[] = "Para/Bordado: $bordado";
+
+    $texto_extra = count($extra) ? ' (' . implode(' | ', $extra) . ')' : '';
+    $lineas_detalle[] = "{$cant}x {$nombre}{$texto_extra} - $" . number_format($precio * $cant, 2);
+}
+
+$detalle_texto = implode("\n", $lineas_detalle);
+$quien_final = count($quienes_bordado) ? implode(', ', $quienes_bordado) : $cliente_sesion;
+$carrera_final = count($carreras_detectadas) ? implode(', ', $carreras_detectadas) : 'General / No aplica';
+$talla_final = count($tallas_detectadas) ? implode(', ', $tallas_detectadas) : 'N/A';
+
+$sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, detalle, total)
+        VALUES ($1, $2, $3, $4, $5, $6)";
+
+$res = @pg_query_params($conexion, $sql, [
+    $cliente_sesion,
+    $quien_final,
+    $carrera_final,
+    $talla_final,
+    $detalle_texto,
+    $total
+]);
+
+if ($res) {
+    echo json_encode(['status' => 'success']);
+} else {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => pg_last_error($conexion)]);
+}
