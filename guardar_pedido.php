@@ -3,6 +3,12 @@ session_start();
 header('Content-Type: application/json; charset=utf-8');
 require_once 'conexion.php';
 
+if (empty($_SESSION['usuario'])) {
+    http_response_code(401);
+    echo json_encode(['status' => 'error', 'message' => 'Debes iniciar sesión para confirmar la compra.']);
+    exit;
+}
+
 $raw = file_get_contents('php://input');
 $data = json_decode($raw, true);
 
@@ -16,7 +22,7 @@ if (!$conexion) {
     exit;
 }
 
-$cliente_sesion = $_SESSION['usuario'] ?? 'Invitado / Sin sesión';
+$cliente_sesion = trim((string) $_SESSION['usuario']);
 $total = isset($data['total']) ? floatval($data['total']) : 0;
 $metodo_pago = trim($data['metodo_pago'] ?? 'Tarjeta');
 $ref_pago = trim($data['referencia_pago'] ?? '');
@@ -70,8 +76,8 @@ $quien_final = count($quienes_bordado) ? implode(', ', $quienes_bordado) : $clie
 $carrera_final = count($carreras_detectadas) ? implode(', ', $carreras_detectadas) : 'General / No aplica';
 $talla_final = count($tallas_detectadas) ? implode(', ', $tallas_detectadas) : 'N/A';
 
-$sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, metodo_pago, detalle, total)
-        VALUES ($1, $2, $3, $4, $5, $6, $7)
+$sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, metodo_pago, detalle, detalles, total)
+        VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
         RETURNING id_pedido";
 
 $res = @pg_query_params($conexion, $sql, [
