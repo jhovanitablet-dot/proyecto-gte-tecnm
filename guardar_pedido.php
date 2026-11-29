@@ -11,8 +11,19 @@ if (!$data || empty($data['carrito']) || !is_array($data['carrito'])) {
     exit;
 }
 
+if (!$conexion) {
+    echo json_encode(['status' => 'error', 'message' => 'Sin conexión a la base de datos']);
+    exit;
+}
+
 $cliente_sesion = $_SESSION['usuario'] ?? 'Invitado / Sin sesión';
 $total = isset($data['total']) ? floatval($data['total']) : 0;
+$metodo_pago = trim($data['metodo_pago'] ?? 'Tarjeta');
+$ref_pago = trim($data['referencia_pago'] ?? '');
+
+if (!in_array($metodo_pago, ['Mercado Pago', 'PayPal', 'Tarjeta'], true)) {
+    $metodo_pago = 'Tarjeta';
+}
 
 $lineas_detalle = [];
 $quienes_bordado = [];
@@ -43,34 +54,44 @@ foreach ($data['carrito'] as $item) {
 
     $extra = [];
     if ($carrera !== '') $extra[] = "Carrera: $carrera";
-    if ($talla !== '') $extra[] = "Talla: $talla";
-    if ($genero !== '') $extra[] = "Corte: $genero";
+    if ($talla !== '')   $extra[] = "Talla: $talla";
+    if ($genero !== '')  $extra[] = "Corte: $genero";
     if ($bordado !== '') $extra[] = "Para/Bordado: $bordado";
 
     $texto_extra = count($extra) ? ' (' . implode(' | ', $extra) . ')' : '';
     $lineas_detalle[] = "{$cant}x {$nombre}{$texto_extra} - $" . number_format($precio * $cant, 2);
 }
 
+$linea_pago = "Pago: {$metodo_pago}" . ($ref_pago !== '' ? " [Ref: {$ref_pago}]" : '');
+$lineas_detalle[] = $linea_pago;
+
 $detalle_texto = implode("\n", $lineas_detalle);
 $quien_final = count($quienes_bordado) ? implode(', ', $quienes_bordado) : $cliente_sesion;
 $carrera_final = count($carreras_detectadas) ? implode(', ', $carreras_detectadas) : 'General / No aplica';
 $talla_final = count($tallas_detectadas) ? implode(', ', $tallas_detectadas) : 'N/A';
 
-$sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, detalle, total)
-        VALUES ($1, $2, $3, $4, $5, $6)";
+$sql = "INSERT INTO jh_pedidos (usuario, quien_solicita, carrera, talla, metodo_pago, detalle, total)
+        VALUES ($1, $2, $3, $4, $5, $6, $7)
+        RETURNING id_pedido";
 
 $res = @pg_query_params($conexion, $sql, [
     $cliente_sesion,
     $quien_final,
     $carrera_final,
     $talla_final,
+    $metodo_pago,
     $detalle_texto,
     $total
 ]);
 
 if ($res) {
-    echo json_encode(['status' => 'success']);
+    $fila = pg_fetch_assoc($res);
+    echo json_encode([
+        'status' => 'success',
+        'id_pedido' => $fila['id_pedido'] ?? null,
+        'metodo_pago' => $metodo_pago
+    ]);
 } else {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => pg_last_error($conexion)]);
+    $err = pg_last_error($conexion);
+    echo json_encode(['status' => 'error', 'message' => $err ?: 'No se pudo insertar el pedido']);
 }
