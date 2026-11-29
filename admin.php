@@ -54,13 +54,18 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     }
 }
 
-// ================= CONSULTAS PARA DASHBOARD =================
+// ================= CONSULTAS PARA DASHBOARD Y PEDIDOS =================
 $ventas_mes = 0;
+$total_pedidos = 0;
 $tickets_abiertos = 0;
 $lista_tickets = false;
 
-$res_ventas = @pg_query($conexion, "SELECT SUM(total) as total_ventas FROM jh_pedidos");
-if ($res_ventas) { $ventas_mes = pg_fetch_assoc($res_ventas)['total_ventas'] ?? 0; }
+$res_ventas = @pg_query($conexion, "SELECT SUM(total) as total_ventas, COUNT(*) as num_pedidos FROM jh_pedidos");
+if ($res_ventas) {
+    $fila_v = pg_fetch_assoc($res_ventas);
+    $ventas_mes = $fila_v['total_ventas'] ?? 0;
+    $total_pedidos = $fila_v['num_pedidos'] ?? 0;
+}
 
 $res_tickets = @pg_query($conexion, "SELECT COUNT(*) as abiertos FROM jh_tickets WHERE estado = 'Abierto'");
 if ($res_tickets) { $tickets_abiertos = pg_fetch_assoc($res_tickets)['abiertos'] ?? 0; }
@@ -69,6 +74,9 @@ $lista_tickets = @pg_query($conexion, "SELECT * FROM jh_tickets ORDER BY fecha_c
 
 // Consulta del inventario completo
 $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_producto DESC");
+
+// Consulta detallada de pedidos
+$lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedido DESC");
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -107,7 +115,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                         <label class="block text-sm font-bold text-slate-700 mb-2">Categoría</label>
                         <select name="categoria" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
                             <option value="Ropa">Ropa Oficial</option>
-                            <option value="Útiles">Útiles Escolares</option>
+                            <option value="Utiles">Utiles Escolares</option>
                             <option value="Accesorios">Accesorios</option>
                         </select>
                     </div>
@@ -124,7 +132,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2">URL de la Imagen</label>
-                    <input type="text" name="imagen" placeholder="https://ejemplo.com/imagen.jpg" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
+                    <input type="text" name="imagen" placeholder="src/libreta.png o https://..." required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-slate-700 mb-2">Descripción</label>
@@ -159,7 +167,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                         <label class="block text-sm font-bold text-slate-700 mb-2">Categoría</label>
                         <select name="categoria" id="edit-categoria" required class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500">
                             <option value="Ropa">Ropa Oficial</option>
-                            <option value="Útiles">Útiles Escolares</option>
+                            <option value="Utiles">Utiles Escolares</option>
                             <option value="Accesorios">Accesorios</option>
                         </select>
                     </div>
@@ -213,6 +221,14 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                             Resumen General
                         </div>
                         <div class="indicador w-2 h-2 bg-blue-500 rounded-full"></div>
+                    </button>
+
+                    <button onclick="cambiarVista('pedidos', this)" class="menu-btn w-full flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium justify-between transition-all mt-2">
+                        <div class="flex items-center">
+                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                            Pedidos y Ventas
+                        </div>
+                        <div class="indicador w-2 h-2 bg-blue-500 rounded-full hidden"></div>
                     </button>
 
                     <button onclick="cambiarVista('inventario', this)" class="menu-btn w-full flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium justify-between transition-all mt-2">
@@ -276,7 +292,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                 </div>
 
                 <!-- KPIs -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
                         <div class="flex justify-between items-start mb-4">
                             <p class="text-sm font-medium text-slate-500">Visitas del Sitio</p>
@@ -297,6 +313,17 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                         </div>
                         <div>
                             <h3 class="text-3xl font-extrabold text-slate-800 mb-2">$<?= number_format($ventas_mes, 2) ?></h3>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
+                        <div class="flex justify-between items-start mb-4">
+                            <p class="text-sm font-medium text-slate-500">Pedidos Realizados</p>
+                            <div class="bg-purple-50 text-purple-600 p-2 rounded-lg">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-3xl font-extrabold text-slate-800 mb-2"><?= intval($total_pedidos) ?></h3>
                         </div>
                     </div>
                     <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 flex flex-col justify-between">
@@ -358,6 +385,82 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                 </div>
             </div>
 
+            <!-- ================= VISTA: PEDIDOS Y VENTAS ================= -->
+            <div id="vista-pedidos" class="vista-oculta">
+                <div class="flex justify-between items-end mb-6">
+                    <div>
+                        <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">Ventas y Entregas</p>
+                        <h1 class="text-3xl font-extrabold text-slate-800">Pedidos y Detalle de Compra</h1>
+                        <p class="text-slate-500 mt-1 text-sm">Consulta quién solicitó, su carrera, talla, método de pago y lo comprado.</p>
+                    </div>
+                    <div class="bg-white px-5 py-3 rounded-2xl border border-slate-200 shadow-sm text-right">
+                        <p class="text-[11px] font-bold text-slate-400 uppercase">Total acumulado</p>
+                        <p class="text-xl font-extrabold text-emerald-600">$<?= number_format($ventas_mes, 2) ?></p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                    <th class="px-5 py-4 font-bold">Folio</th>
+                                    <th class="px-5 py-4 font-bold">Quién / Sesión</th>
+                                    <th class="px-5 py-4 font-bold">Carrera</th>
+                                    <th class="px-5 py-4 font-bold">Talla / Corte</th>
+                                    <th class="px-5 py-4 font-bold">Pago</th>
+                                    <th class="px-5 py-4 font-bold">Qué se compró</th>
+                                    <th class="px-5 py-4 font-bold text-right">Total</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
+                                <?php
+                                if ($lista_pedidos && pg_num_rows($lista_pedidos) > 0) {
+                                    while ($ped = pg_fetch_assoc($lista_pedidos)) {
+                                        $folio = '#PED-' . str_pad((string)($ped['id_pedido'] ?? 0), 4, '0', STR_PAD_LEFT);
+                                        $quien = trim((string)($ped['quien_solicita'] ?? ''));
+                                        $usuario_ses = trim((string)($ped['usuario'] ?? ''));
+                                        $quien_mostrar = $quien !== '' ? $quien : ($usuario_ses !== '' ? $usuario_ses : 'No especificado');
+                                        $sub_usuario = ($usuario_ses !== '' && $usuario_ses !== $quien_mostrar) ? '<div class="text-[11px] text-slate-400">Sesión: '.htmlspecialchars($usuario_ses).'</div>' : '';
+
+                                        $carrera = htmlspecialchars((string)($ped['carrera'] ?? 'General / No aplica'));
+                                        $talla = htmlspecialchars((string)($ped['talla'] ?? 'N/A'));
+                                        $metodo = htmlspecialchars((string)($ped['metodo_pago'] ?? 'No indicado'));
+
+                                        $detalle_raw = (string)($ped['detalle'] ?? '');
+                                        if ($detalle_raw === '' && isset($ped['detalles'])) {
+                                            $detalle_raw = (string)$ped['detalles'];
+                                        }
+                                        $detalle_html = nl2br(htmlspecialchars($detalle_raw !== '' ? $detalle_raw : 'Sin detalle registrado.'));
+                                        $monto = floatval($ped['total'] ?? 0);
+
+                                        echo '
+                                        <tr class="hover:bg-slate-50 align-top transition-colors">
+                                            <td class="px-5 py-4 font-mono font-bold text-[#1B365D] whitespace-nowrap">'.$folio.'</td>
+                                            <td class="px-5 py-4">
+                                                <div class="font-bold text-slate-800">'.htmlspecialchars($quien_mostrar).'</div>
+                                                '.$sub_usuario.'
+                                            </td>
+                                            <td class="px-5 py-4">
+                                                <span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-block">'.$carrera.'</span>
+                                            </td>
+                                            <td class="px-5 py-4 font-semibold text-slate-700 whitespace-nowrap">'.$talla.'</td>
+                                            <td class="px-5 py-4 whitespace-nowrap">
+                                                <span class="bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg text-xs font-bold inline-block">'.$metodo.'</span>
+                                            </td>
+                                            <td class="px-5 py-4 text-xs text-slate-600 leading-relaxed min-w-[240px]">'.$detalle_html.'</td>
+                                            <td class="px-5 py-4 text-right font-extrabold text-emerald-600 whitespace-nowrap">$'.number_format($monto, 2).'</td>
+                                        </tr>';
+                                    }
+                                } else {
+                                    echo '<tr><td colspan="7" class="px-6 py-10 text-center text-slate-500">Aún no hay pedidos registrados en la base de datos.</td></tr>';
+                                }
+                                ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
 
             <!-- ================= VISTA: INVENTARIO (CRUD) ================= -->
             <div id="vista-inventario" class="vista-oculta">
@@ -373,7 +476,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                     </button>
                 </div>
 
-                <!-- Barra de Búsqueda y Filtro (NUEVO) -->
+                <!-- Barra de Búsqueda y Filtro -->
                 <div class="flex flex-col md:flex-row gap-4 mb-6 bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
                     <div class="flex-1 relative">
                         <input type="text" id="buscador-inventario" onkeyup="filtrarTabla()" placeholder="Buscar producto por nombre..." class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-10 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D]">
@@ -383,7 +486,7 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                         <select id="filtro-categoria" onchange="filtrarTabla()" class="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 px-4 text-sm focus:outline-none focus:border-[#1B365D] focus:ring-1 focus:ring-[#1B365D] font-bold text-slate-600">
                             <option value="todos">Todas las categorías</option>
                             <option value="ropa">Ropa Oficial</option>
-                            <option value="útiles">Útiles Escolares</option>
+                            <option value="utiles">Utiles Escolares</option>
                             <option value="accesorios">Accesorios</option>
                         </select>
                     </div>
@@ -407,7 +510,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                                     while($prod = pg_fetch_assoc($lista_productos)) {
                                         $img = !empty($prod['imagen']) ? $prod['imagen'] : 'https://via.placeholder.com/150';
                                         
-                                        // Datos seguros para el Modal Editar
                                         $id = $prod['id_producto'];
                                         $nombre_safe = htmlspecialchars($prod['nombre'], ENT_QUOTES);
                                         $cat_safe = htmlspecialchars($prod['categoria'], ENT_QUOTES);
@@ -416,7 +518,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                                         $img_safe = htmlspecialchars($img, ENT_QUOTES);
                                         $desc_safe = htmlspecialchars($prod['descripcion'] ?? '', ENT_QUOTES);
 
-                                        // Atributos data-* para el filtro JS
                                         echo '
                                         <tr class="hover:bg-slate-50 transition-colors fila-producto" data-nombre="'.strtolower($nombre_safe).'" data-categoria="'.strtolower($cat_safe).'">
                                             <td class="px-6 py-4 flex items-center space-x-4">
@@ -430,12 +531,10 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                                             <td class="px-6 py-4 text-center font-bold text-slate-600">'.$stock.'</td>
                                             <td class="px-6 py-4 text-right">
                                                 <div class="flex justify-end space-x-2">
-                                                    <!-- Botón Editar -->
                                                     <button type="button" onclick="abrirModalEditar('.$id.', \''.$nombre_safe.'\', \''.$cat_safe.'\', '.$precio.', '.$stock.', \''.$img_safe.'\', \''.$desc_safe.'\')" class="text-blue-500 hover:text-blue-700 bg-blue-50 hover:bg-blue-100 p-2 rounded-lg transition-colors" title="Editar Producto">
                                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                                                     </button>
                                                     
-                                                    <!-- Botón Eliminar -->
                                                     <form action="admin.php" method="POST" onsubmit="return confirm(\'¿Estás seguro de que deseas eliminar este producto?\');">
                                                         <input type="hidden" name="id_producto" value="'.$id.'">
                                                         <button type="submit" name="eliminar_producto" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-2 rounded-lg transition-colors inline-flex items-center" title="Eliminar">
@@ -462,22 +561,31 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
 
     <!-- Scripts -->
     <script>
-        // Navegación del Panel Lateral
         function cambiarVista(vistaId, btn) {
             document.querySelectorAll('.menu-btn').forEach(b => {
                 b.classList.remove('bg-white', 'text-tecnm-dark', 'shadow-sm', 'font-bold');
                 b.classList.add('text-blue-200', 'hover:bg-white/5', 'font-medium');
-                b.querySelector('.indicador').classList.add('hidden');
+                const ind = b.querySelector('.indicador');
+                if (ind) ind.classList.add('hidden');
             });
             btn.classList.remove('text-blue-200', 'hover:bg-white/5', 'font-medium');
             btn.classList.add('bg-white', 'text-tecnm-dark', 'shadow-sm', 'font-bold');
-            btn.querySelector('.indicador').classList.remove('hidden');
+            const indActivo = btn.querySelector('.indicador');
+            if (indActivo) indActivo.classList.remove('hidden');
 
-            document.getElementById('vista-resumen').classList.replace(vistaId === 'resumen' ? 'vista-oculta' : 'vista-activa', vistaId === 'resumen' ? 'vista-activa' : 'vista-oculta');
-            document.getElementById('vista-inventario').classList.replace(vistaId === 'inventario' ? 'vista-oculta' : 'vista-activa', vistaId === 'inventario' ? 'vista-activa' : 'vista-oculta');
+            ['resumen', 'pedidos', 'inventario'].forEach(id => {
+                const el = document.getElementById('vista-' + id);
+                if (!el) return;
+                if (id === vistaId) {
+                    el.classList.remove('vista-oculta');
+                    el.classList.add('vista-activa');
+                } else {
+                    el.classList.remove('vista-activa');
+                    el.classList.add('vista-oculta');
+                }
+            });
         }
 
-        // ================= FILTRO Y BUSCADOR JS (SIN RECARGA) =================
         function filtrarTabla() {
             const buscador = document.getElementById('buscador-inventario').value.toLowerCase();
             const categoria = document.getElementById('filtro-categoria').value.toLowerCase();
@@ -486,7 +594,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
 
             filas.forEach(fila => {
                 const nombreProd = fila.getAttribute('data-nombre');
-                // Quitamos acentos para facilitar la búsqueda
                 const catProd = fila.getAttribute('data-categoria').replace('ú', 'u'); 
                 const catFiltro = categoria.replace('ú', 'u');
 
@@ -501,7 +608,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
                 }
             });
 
-            // Mostrar mensaje si no hay resultados
             const sinResultados = document.getElementById('fila-no-resultados');
             if(visibles === 0 && filas.length > 0) {
                 sinResultados.style.display = '';
@@ -510,7 +616,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
             }
         }
 
-        // Control del Modal Agregar
         function abrirModalAgregar() {
             document.getElementById('modal-agregar').classList.remove('hidden');
             document.getElementById('modal-agregar').classList.add('flex');
@@ -520,7 +625,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
             document.getElementById('modal-agregar').classList.remove('flex');
         }
 
-        // Control del Modal Editar
         function abrirModalEditar(id, nombre, categoria, precio, stock, imagen, descripcion) {
             document.getElementById('edit-id').value = id;
             document.getElementById('edit-nombre').value = nombre;
@@ -538,7 +642,6 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
             document.getElementById('modal-editar').classList.remove('flex');
         }
 
-        // Gráfica Chart.js
         const ctx = document.getElementById('graficaTrafico').getContext('2d');
         let gradientBlue = ctx.createLinearGradient(0, 0, 0, 300);
         gradientBlue.addColorStop(0, 'rgba(37, 99, 235, 0.2)');
