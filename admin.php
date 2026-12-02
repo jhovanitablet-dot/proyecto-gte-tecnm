@@ -3,7 +3,7 @@ require_once 'conexion.php';
 
 $mensaje = '';
 
-// ================= LÓGICA DE INVENTARIO (POST) =================
+// ================= LÓGICA DE INVENTARIO Y ANUNCIOS (POST) =================
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     // 1. Agregar Producto
     if (isset($_POST['agregar_producto'])) {
@@ -52,9 +52,36 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
             $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al eliminar el producto.</div>';
         }
     }
+    // 4. Agregar Anuncio
+    elseif (isset($_POST['agregar_anuncio'])) {
+        $titulo_an = trim((string)($_POST['titulo_anuncio'] ?? ''));
+        $msg_an = trim((string)($_POST['mensaje_anuncio'] ?? ''));
+        $tipo_an = trim((string)($_POST['tipo_anuncio'] ?? 'Aviso'));
+        if (!in_array($tipo_an, ['Aviso', 'Promo', 'Urgente'], true)) {
+            $tipo_an = 'Aviso';
+        }
+
+        if ($titulo_an !== '' && $msg_an !== '') {
+            $sql_an = "INSERT INTO jh_anuncios (titulo, mensaje, tipo, activo) VALUES ($1, $2, $3, TRUE)";
+            if (@pg_query_params($conexion, $sql_an, [$titulo_an, $msg_an, $tipo_an])) {
+                $mensaje = '<div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl mb-6 font-bold">📢 Anuncio publicado correctamente en la tienda.</div>';
+            } else {
+                $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al guardar el anuncio. Verifica que exista la tabla jh_anuncios.</div>';
+            }
+        }
+    }
+    // 5. Eliminar Anuncio
+    elseif (isset($_POST['eliminar_anuncio'])) {
+        $id_an = intval($_POST['id_anuncio'] ?? 0);
+        if (@pg_query_params($conexion, "DELETE FROM jh_anuncios WHERE id_anuncio = $1", [$id_an])) {
+            $mensaje = '<div class="bg-emerald-100 border border-emerald-400 text-emerald-700 px-4 py-3 rounded-xl mb-6 font-bold">🗑️ Anuncio eliminado.</div>';
+        } else {
+            $mensaje = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl mb-6 font-bold">❌ Error al eliminar el anuncio.</div>';
+        }
+    }
 }
 
-// ================= CONSULTAS PARA DASHBOARD Y PEDIDOS =================
+// ================= CONSULTAS PARA DASHBOARD, PEDIDOS Y ANUNCIOS =================
 $ventas_mes = 0;
 $total_pedidos = 0;
 $tickets_abiertos = 0;
@@ -77,6 +104,9 @@ $lista_productos = @pg_query($conexion, "SELECT * FROM jh_productos ORDER BY id_
 
 // Consulta detallada de pedidos
 $lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedido DESC");
+
+// Consulta de anuncios
+$lista_anuncios = @pg_query($conexion, "SELECT * FROM jh_anuncios ORDER BY id_anuncio DESC");
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -235,6 +265,14 @@ $lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedi
                         <div class="flex items-center">
                             <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
                             Gestión de Inventario
+                        </div>
+                        <div class="indicador w-2 h-2 bg-blue-500 rounded-full hidden"></div>
+                    </button>
+
+                    <button onclick="cambiarVista('anuncios', this)" class="menu-btn w-full flex items-center px-4 py-3 text-blue-200 hover:bg-white/5 rounded-xl font-medium justify-between transition-all mt-2">
+                        <div class="flex items-center">
+                            <svg class="w-5 h-5 mr-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"></path></svg>
+                            Anuncios
                         </div>
                         <div class="indicador w-2 h-2 bg-blue-500 rounded-full hidden"></div>
                     </button>
@@ -572,6 +610,78 @@ $lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedi
                 </div>
             </div>
 
+            <!-- ================= VISTA: ANUNCIOS ================= -->
+            <div id="vista-anuncios" class="vista-oculta">
+                <div class="mb-6">
+                    <p class="text-xs font-bold text-blue-600 uppercase tracking-widest mb-1">Comunicación</p>
+                    <h1 class="text-3xl font-extrabold text-slate-800">Anuncios de la Tienda</h1>
+                    <p class="text-slate-500 mt-1 text-sm">Publica o elimina avisos que se muestran en la tienda.</p>
+                </div>
+
+                <form action="admin.php" method="POST" class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 mb-8 space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Título del Anuncio</label>
+                            <input type="text" name="titulo_anuncio" required placeholder="Ej. Fechas de entrega de uniformes" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Tipo</label>
+                            <select name="tipo_anuncio" class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]">
+                                <option value="Aviso">Aviso</option>
+                                <option value="Promo">Promo</option>
+                                <option value="Urgente">Urgente</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Mensaje del Anuncio</label>
+                        <textarea name="mensaje_anuncio" rows="2" required placeholder="Escribe el contenido del anuncio..." class="w-full border border-slate-200 rounded-xl p-3 text-sm focus:outline-none focus:border-[#1B365D]"></textarea>
+                    </div>
+                    <div class="text-right">
+                        <button type="submit" name="agregar_anuncio" class="bg-[#c95d2e] hover:bg-orange-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-sm">
+                            Publicar Anuncio
+                        </button>
+                    </div>
+                </form>
+
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
+                                    <th class="px-6 py-4 font-bold">Tipo</th>
+                                    <th class="px-6 py-4 font-bold">Título</th>
+                                    <th class="px-6 py-4 font-bold">Mensaje</th>
+                                    <th class="px-6 py-4 font-bold text-right">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody class="text-sm text-slate-700 divide-y divide-slate-100">
+                                <?php
+                                if ($lista_anuncios && pg_num_rows($lista_anuncios) > 0) {
+                                    while ($an = pg_fetch_assoc($lista_anuncios)) {
+                                        echo '
+                                        <tr class="hover:bg-slate-50">
+                                            <td class="px-6 py-4"><span class="bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg text-xs font-bold uppercase">'.htmlspecialchars($an['tipo'] ?? 'Aviso').'</span></td>
+                                            <td class="px-6 py-4 font-bold text-slate-800">'.htmlspecialchars($an['titulo'] ?? '').'</td>
+                                            <td class="px-6 py-4 text-xs text-slate-600">'.htmlspecialchars($an['mensaje'] ?? '').'</td>
+                                            <td class="px-6 py-4 text-right">
+                                                <form action="admin.php" method="POST" onsubmit="return confirm(\'¿Eliminar este anuncio?\');">
+                                                    <input type="hidden" name="id_anuncio" value="'.intval($an['id_anuncio']).'">
+                                                    <button type="submit" name="eliminar_anuncio" class="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg text-xs font-bold">Eliminar</button>
+                                                </form>
+                                            </td>
+                                        </tr>';
+                                    }
+                                } else {
+                                    echo '<tr><td colspan="4" class="px-6 py-8 text-center text-slate-500">No hay anuncios publicados.</td></tr>';
+                                }
+                                ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </main>
 
@@ -589,7 +699,7 @@ $lista_pedidos = @pg_query($conexion, "SELECT * FROM jh_pedidos ORDER BY id_pedi
             const indActivo = btn.querySelector('.indicador');
             if (indActivo) indActivo.classList.remove('hidden');
 
-            ['resumen', 'pedidos', 'inventario'].forEach(id => {
+            ['resumen', 'pedidos', 'inventario', 'anuncios'].forEach(id => {
                 const el = document.getElementById('vista-' + id);
                 if (!el) return;
                 if (id === vistaId) {

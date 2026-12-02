@@ -269,6 +269,10 @@ $hay_sesion = isset($_SESSION['usuario']) && trim((string) $_SESSION['usuario'])
         $result = @pg_query($conexion, $query);
         if($result) { while ($p = pg_fetch_assoc($result)) { $todos_los_productos[] = $p; } }
 
+        $anuncios_activos = [];
+        $res_an = @pg_query($conexion, "SELECT * FROM jh_anuncios WHERE activo = TRUE ORDER BY id_anuncio DESC LIMIT 4");
+        if ($res_an) { while ($a = pg_fetch_assoc($res_an)) { $anuncios_activos[] = $a; } }
+
         $img_sueter_default = 'src/sueter.png';
         foreach ($todos_los_productos as $prod_tmp) {
             $n_tmp = strtolower($prod_tmp['nombre'] ?? '');
@@ -313,7 +317,7 @@ $hay_sesion = isset($_SESSION['usuario']) && trim((string) $_SESSION['usuario'])
 
         <!-- Pestaña Inicio -->
         <section id="inicio" class="tab-content block">
-            <div class="relative bg-slate-800 rounded-3xl overflow-hidden h-[400px] flex items-center mb-16 shadow-lg">
+            <div class="relative bg-slate-800 rounded-3xl overflow-hidden h-[400px] flex items-center mb-10 shadow-lg">
                 <div class="absolute inset-0 bg-gradient-to-r from-[#1B365D] to-transparent z-10"></div>
                 <img src="https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=2070&auto=format&fit=crop" alt="Comunidad estudiantil TecNM Huejutla" title="Colección Institucional TecNM 2026" class="absolute inset-0 w-full h-full object-cover opacity-60">
                 <div class="relative z-20 p-12 max-w-xl text-white">
@@ -323,6 +327,25 @@ $hay_sesion = isset($_SESSION['usuario']) && trim((string) $_SESSION['usuario'])
                     <button onclick="document.querySelector('[data-tab=\'ropa\']').click()" class="bg-tecnm-orange hover:bg-orange-700 px-8 py-3 rounded-full font-bold transition-colors">Ir al catálogo →</button>
                 </div>
             </div>
+
+            <?php if (!empty($anuncios_activos)): ?>
+            <div class="mb-12">
+                <h3 class="text-xs font-bold text-tecnm-orange uppercase tracking-widest mb-1">Tablero institucional</h3>
+                <h2 class="text-2xl font-extrabold text-slate-800 mb-5">Anuncios</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <?php foreach ($anuncios_activos as $an): ?>
+                        <div class="border border-slate-200 bg-slate-50/80 rounded-2xl p-5 shadow-sm">
+                            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#1B365D] text-white mb-2">
+                                <?= htmlspecialchars($an['tipo'] ?? 'Aviso') ?>
+                            </span>
+                            <h4 class="font-extrabold text-[#1B365D] text-base mb-1"><?= htmlspecialchars($an['titulo'] ?? '') ?></h4>
+                            <p class="text-xs text-slate-600 leading-relaxed"><?= htmlspecialchars($an['mensaje'] ?? '') ?></p>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+            <?php endif; ?>
+
             <div class="mb-16">
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">Selección del campus</h3>
                 <h2 class="text-2xl font-extrabold text-slate-800 mb-8">Productos destacados</h2>
